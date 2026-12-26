@@ -1,4 +1,26 @@
+﻿# Data - too large for GitHub, keep locally / in Drive
+*.csv
+*.parquet
+*.tgz
+*.zip
+data/
+ieee-fraud-detection/
 
-RAG Dividend Kings/.env.txt
+# Models and outputs
+*.pt
+*.pth
+*.pkl
+*.npz
+embeddings.npz
+test_scored.csv
 
-RAG Dividend Kings/.env.txt
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.pyc
+
+# Secrets
+.env
+*.key
