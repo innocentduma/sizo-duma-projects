@@ -1,0 +1,86 @@
+# LOCKED SPECIFICATION. Changing a value after seeing results = sensitivity, not re-specification.
+data:
+  zip_path: General_Insurance_Scripts_Corrected.zip      # relative to project root, or absolute
+  member: General_Insurance_Scripts_Corrected/modelling/frequency.csv.gz
+  smoke_rows: 10000
+target: claim_count_liab          # liability claims; pairs with severity subline 1 in Stage 2
+exposure: exposure                # offset log(exposure), never a feature
+currency: USD                     # source data are Massachusetts USD; no Rand conversion is applied
+
+preprocessing:
+  drop_unmapped_territory: true   # tgroup missing (garage town outside lookup)
+  claim_cap: 4                    # cap claim count per vehicle-policy
+  mileage_cap: 40000              # miles per year
+  mileage_missing: "flag = 1; value = TRAIN median; flag term carries the level"
+  glm_mileage_edges: [0, 2500, 5000, 7500, 10000, 12500, 15000, 17500, 20000, 25000, 30000, 40000]
+  rateclass_base: "1"
+  tgroup_base: 1
+  month_base: "01"
+
+factors:   # every column considered
+  rateclass:       {type: categorical, monotone: none, why: "Nominal class (adult, senior, business, inexperienced). Age enters non-monotonically across classes, so no order is imposed."}
+  tgroup:          {type: ordinal, monotone: increasing, why: "Data dictionary defines 1 = least risky ... 6 = most risky."}
+  ann_miles:       {type: continuous, monotone: increasing, why: "More road exposure cannot justify a lower premium."}
+  mileage_missing: {type: categorical, monotone: none, why: "Data-availability flag. No actuarial order. NOT for filing (possible hindsight)."}
+  policy_month:    {type: categorical, monotone: none, why: "Seasonal control, no order. Review before filing."}
+excluded_factors:
+  cgroup: "exact function of rateclass"
+  prem_twn: "351 towns; tgroup is the filed grouping"
+  est_mi_cde: "driver-reported code, about 1000 levels, meaning not supplied"
+  avmpg: "lookup on (cgroup, tgroup, mileage): would smuggle an interaction into an additive model"
+  mileage_bin: "binned copy of ann_miles (GLM uses its own locked bands)"
+u_shape: "No driver age or vehicle age in this data, so no U-shaped factor exists."
+
+interactions:
+  max: 5
+  proposed:      # NOT used until copied into approved (needs your confirmation)
+    - [tgroup, ann_miles]        # supported by actuarialnam (monotone x monotone)
+    - [rateclass, ann_miles]     # NOT supported: monotone x categorical
+    - [rateclass, tgroup]        # NOT supported: monotone x categorical
+  approved: []
+
+validation:
+  seeds: [42, 43, 44, 45, 46]
+  test_fraction: 0.2
+  val_fraction_of_train: 0.1       # early stopping only; same rows for CANN and ANAM
+  stratify_on: "any claim"
+  unit: "vehicle-policy row (vin is not in the modelling file)"
+  variants: [main, no_mileage]     # pre-registered sensitivity
+  metrics_order: [poisson_deviance, gini, calibration_deciles, calibration_in_the_large, stability]
+
+cann:
+  hidden: [20, 15, 10]
+  embedding_dim: 2
+  lr: 0.005
+  batch_size: 5000
+  max_epochs: 60
+  patience: 8
+
+anam:
+  num_layers: 2
+  num_neurons: 20
+  num_vertices: 10
+  num_keypoints: 20
+  smoothness: 1.0e-7
+  marginal_clarity: 1.0e-4
+  lr: 0.01
+  batch_size: 5000
+  max_epochs: 100
+  patience: 10
+
+smoke: {max_epochs: 30, batch_size: 500}
+torch_threads: 4
+
+stage2_severity: {approved: false}
+
+fairness:                  # nothing runs on portfolio data until approved: true
+  approved: false
+  protected_attribute: null   # e.g. rateclass_age_group  (Senior / Under-3-years / Other)
+  classification: null        # e.g. tgroup | tgroup_x_mileage_band
+  aggregation: null           # portfolio_mean
+  transfer_target: null       # group_neutral
+  flat_severity: null         # money units need Stage 2 or an approved flat amount
+
+kips:
+  columns: {action: price_action, reward: reward, propensity: propensity}
+  data_file: null

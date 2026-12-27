@@ -1,0 +1,2 @@
+status,reason,required_columns
+STOPPED,"No historical price offered, conversion/retention outcome or propensity in the data. Propensities are not identifiable; no demand model is substituted.",price_action;reward;propensity

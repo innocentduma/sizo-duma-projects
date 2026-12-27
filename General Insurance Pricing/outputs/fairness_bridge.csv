@@ -1,0 +1,2 @@
+status,reason
+NOT RUN,"awaiting confirmation of: protected_attribute, classification, aggregation, transfer_target, flat_severity"

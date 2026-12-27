@@ -1,0 +1,89 @@
+name,result,detail
+record_id unique,PASS,"3,603,863 rows"
+exposure positive,PASS,
+no silent row drop,PASS,"3,598,350 = 3,603,863 - 5,513"
+seed 42 partitions disjoint and complete,PASS,
+seed 43 partitions disjoint and complete,PASS,
+seed 44 partitions disjoint and complete,PASS,
+seed 45 partitions disjoint and complete,PASS,
+seed 46 partitions disjoint and complete,PASS,
+GLM converged main 42,PASS,"7,718 cells"
+GLM balance main 42,PASS,train E = O
+GLM converged main 43,PASS,"7,719 cells"
+GLM balance main 43,PASS,train E = O
+GLM converged main 44,PASS,"7,715 cells"
+GLM balance main 44,PASS,train E = O
+GLM converged main 45,PASS,"7,723 cells"
+GLM balance main 45,PASS,train E = O
+GLM converged main 46,PASS,"7,714 cells"
+GLM balance main 46,PASS,train E = O
+GLM converged no_mileage 42,PASS,648 cells
+GLM balance no_mileage 42,PASS,train E = O
+GLM converged no_mileage 43,PASS,648 cells
+GLM balance no_mileage 43,PASS,train E = O
+GLM converged no_mileage 44,PASS,648 cells
+GLM balance no_mileage 44,PASS,train E = O
+GLM converged no_mileage 45,PASS,648 cells
+GLM balance no_mileage 45,PASS,train E = O
+GLM converged no_mileage 46,PASS,648 cells
+GLM balance no_mileage 46,PASS,train E = O
+CANN no unseen category main 42,PASS,
+CANN with NN=0 equals GLM main 42,PASS,
+CANN no unseen category main 43,PASS,
+CANN with NN=0 equals GLM main 43,PASS,
+CANN no unseen category main 44,PASS,
+CANN with NN=0 equals GLM main 44,PASS,
+CANN no unseen category main 45,PASS,
+CANN with NN=0 equals GLM main 45,PASS,
+CANN no unseen category main 46,PASS,
+CANN with NN=0 equals GLM main 46,PASS,
+CANN no unseen category no_mileage 42,PASS,
+CANN with NN=0 equals GLM no_mileage 42,PASS,
+CANN no unseen category no_mileage 43,PASS,
+CANN with NN=0 equals GLM no_mileage 43,PASS,
+CANN no unseen category no_mileage 44,PASS,
+CANN with NN=0 equals GLM no_mileage 44,PASS,
+CANN no unseen category no_mileage 45,PASS,
+CANN with NN=0 equals GLM no_mileage 45,PASS,
+CANN no unseen category no_mileage 46,PASS,
+CANN with NN=0 equals GLM no_mileage 46,PASS,
+ANAM exposure offset main 42,PASS,
+ANAM monotone tgroup main 42,PASS,min step 0.00e+00
+ANAM monotone ann_miles main 42,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction main 42,PASS,max error 2.4e-08
+ANAM exposure offset main 43,PASS,
+ANAM monotone tgroup main 43,PASS,min step 0.00e+00
+ANAM monotone ann_miles main 43,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction main 43,PASS,max error 2.9e-08
+ANAM exposure offset main 44,PASS,
+ANAM monotone tgroup main 44,PASS,min step 0.00e+00
+ANAM monotone ann_miles main 44,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction main 44,PASS,max error 3.0e-08
+ANAM exposure offset main 45,PASS,
+ANAM monotone tgroup main 45,PASS,min step 4.99e-07
+ANAM monotone ann_miles main 45,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction main 45,PASS,max error 3.3e-08
+ANAM exposure offset main 46,PASS,
+ANAM monotone tgroup main 46,PASS,min step 0.00e+00
+ANAM monotone ann_miles main 46,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction main 46,PASS,max error 2.7e-08
+ANAM exposure offset no_mileage 42,PASS,
+ANAM monotone tgroup no_mileage 42,PASS,min step 2.12e-07
+ANAM f_j tables reconstruct prediction no_mileage 42,PASS,max error 1.8e-08
+ANAM exposure offset no_mileage 43,PASS,
+ANAM monotone tgroup no_mileage 43,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction no_mileage 43,PASS,max error 2.4e-08
+ANAM exposure offset no_mileage 44,PASS,
+ANAM monotone tgroup no_mileage 44,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction no_mileage 44,PASS,max error 2.2e-08
+ANAM exposure offset no_mileage 45,PASS,
+ANAM monotone tgroup no_mileage 45,PASS,min step -2.98e-08
+ANAM f_j tables reconstruct prediction no_mileage 45,PASS,max error 2.7e-08
+ANAM exposure offset no_mileage 46,PASS,
+ANAM monotone tgroup no_mileage 46,PASS,min step 0.00e+00
+ANAM f_j tables reconstruct prediction no_mileage 46,PASS,max error 1.9e-08
+fairness toy: transfers balance,PASS,
+fairness toy: group neutral,PASS,
+fairness toy: Pythagorean cost,PASS,
+IPS matches paper example,PASS,
+KIPS matches paper example,PASS,exact 63.33/53.33/43.33 (paper prints 63.28/53.28/43.28 from rounded kernel entries)

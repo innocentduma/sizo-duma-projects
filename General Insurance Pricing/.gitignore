@@ -1,0 +1,8 @@
+*.zip
+logs/
+outputs/work/
+outputs_smoke/
+__pycache__/
+
+# Report evidence tables, small and required by REPORT.md
+!outputs/*.csv

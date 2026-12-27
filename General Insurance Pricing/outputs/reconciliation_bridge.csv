@@ -1,0 +1,5 @@
+step,rows,exposure,claims,note
+source,3603863,3126608.333333333,173289.0,
+dropped: unmapped territory,-5513,-4784.416666666667,-312.0,tgroup missing
+claims removed by cap,0,0.0,-1003.0,619 rows capped at 4
+model data,3598350,3121823.9166666665,171974.0,22238 mileages capped; 956 rows with exposure > 1 kept

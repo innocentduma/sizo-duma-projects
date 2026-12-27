@@ -1,0 +1,14 @@
+variant,factor_1,factor_2,strength,rank
+main,rateclass,ann_miles,0.6244083488360047,2.9
+main,rateclass,mileage_missing,0.5265748537145555,3.7
+main,mileage_missing,ann_miles,0.5236290003173053,3.9
+main,policy_month,ann_miles,0.4189559068530798,4.7
+main,rateclass,policy_month,0.41000580294057726,5.1
+main,mileage_missing,policy_month,0.3642539124935865,5.9
+main,rateclass,tgroup,0.4023571128025651,6.7
+main,tgroup,ann_miles,0.3880565093830228,6.7
+main,mileage_missing,tgroup,0.34714964851737024,7.7
+main,policy_month,tgroup,0.330237880628556,7.7
+no_mileage,rateclass,policy_month,0.004099507187493146,1.8
+no_mileage,rateclass,tgroup,0.003495862754061818,2.0
+no_mileage,policy_month,tgroup,0.0030927763320505617,2.2
