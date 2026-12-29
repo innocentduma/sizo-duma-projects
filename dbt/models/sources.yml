@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: riskdatahub_raw
+    schema: raw
+    tables:
+      - name: exposures
+        description: Synthetic exposure source snapshot loaded to PostgreSQL raw schema.
+        columns:
+          - name: exposure_id
+            tests: [not_null]
+          - name: counterparty_id
+            tests: [not_null]
+          - name: as_of_date
+            tests: [not_null]

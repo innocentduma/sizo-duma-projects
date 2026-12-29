@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: stg_exposures
+    description: Typed and standardised synthetic exposure records.
+    columns:
+      - name: exposure_id
+        tests: [not_null]
+      - name: counterparty_id
+        tests: [not_null]
+      - name: exposure_eur
+        tests: [not_null]
+  - name: mart_counterparty_exposure
+    description: Counterparty risk aggregation; not a regulatory capital calculation.
+    columns:
+      - name: counterparty_id
+        tests: [not_null]
+      - name: exposure_count
+        tests: [not_null]
