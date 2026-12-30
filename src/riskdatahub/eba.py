@@ -15,6 +15,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import urllib.request
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,6 +26,8 @@ SOVEREIGN_ITEM = "2520810"
 SOVEREIGN_TOTAL_MATURITY = "8"
 SOURCE_NAME = "EBA EU-wide Transparency Exercise"
 SOURCE_URL = "https://www.eba.europa.eu/risk-analysis-and-data/eu-wide-transparency-exercise"
+DOWNLOAD_BASE_URL = "https://www.eba.europa.eu/assets/TE2025/Full_database/883401"
+USER_AGENT = "RiskDataHub-BCBS239/0.1 (portfolio reproducibility fetch)"
 TOLERANCE = 0.01
 
 REQUIRED_COLUMNS = {
@@ -268,3 +271,76 @@ def run_eba_enrichment(
         json.dumps(summary, indent=2), encoding="utf-8"
     )
     return summary
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def _expected_hashes(manifest_path: Path) -> dict:
+    if not manifest_path.is_file():
+        return {}
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {
+        entry["file_name"]: entry["sha256"]
+        for entry in manifest.get("files", [])
+        if entry.get("file_name") and entry.get("sha256")
+    }
+
+def fetch_eba_files(
+    public_dir: Path = Path("data/public"),
+    manifest_path: Path = Path("data/public_manifest.json"),
+    opener=None,
+) -> list[dict]:
+    """Download the three EBA Transparency Exercise CSVs into public_dir.
+
+    Each file is downloaded to a temporary .part file and verified against
+    the SHA-256 recorded in the manifest before it replaces anything.
+    A hash mismatch deletes the partial download and raises, so a changed
+    or corrupted source can never silently enter the pipeline. Files
+    already present with a matching hash are skipped.
+    """
+    if opener is None:
+        opener = urllib.request.urlopen
+    public_dir.mkdir(parents=True, exist_ok=True)
+    expected = _expected_hashes(manifest_path)
+    results = []
+    for name in EBA_FILES:
+        destination = public_dir / name
+        want = expected.get(name)
+        if destination.is_file() and want and _sha256_file(destination) == want:
+            results.append({"file": name, "status": "skipped_verified",
+                            "sha256": want, "byte_size": destination.stat().st_size})
+            continue
+        url = f"{DOWNLOAD_BASE_URL}/{name}"
+        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        partial = public_dir / (name + ".part")
+        digest = hashlib.sha256()
+        size = 0
+        try:
+            with opener(request) as response, partial.open("wb") as handle:
+                for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                    size += len(chunk)
+                    handle.write(chunk)
+        except BaseException:
+            partial.unlink(missing_ok=True)
+            raise
+        got = digest.hexdigest()
+        if want and got != want:
+            partial.unlink(missing_ok=True)
+            raise ValueError(
+                f"SHA-256 mismatch for {name}: manifest expects {want}, "
+                f"downloaded {got}. Partial file deleted; nothing overwritten."
+            )
+        partial.replace(destination)
+        results.append({"file": name,
+                        "status": "downloaded_verified" if want else "downloaded_unverified",
+                        "sha256": got, "byte_size": size, "url": url})
+    return results

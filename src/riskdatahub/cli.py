@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 
-from riskdatahub.eba import run_eba_enrichment
+from riskdatahub.eba import fetch_eba_files, run_eba_enrichment
 from riskdatahub.pipeline import run_pipeline
 from riskdatahub.public_sources import (
     fetch_gleif_search,
@@ -47,6 +47,12 @@ def main() -> None:
     eba.add_argument("--public-dir", type=Path, default=Path("data/public"))
     eba.add_argument("--output-dir", type=Path, default=Path("data/derived"))
     eba.add_argument("--manifest", type=Path, default=Path("data/public_manifest.json"))
+    fetch_eba = subparsers.add_parser(
+        "fetch-eba",
+        help="download EBA Transparency Exercise CSVs into data/public with SHA-256 verification",
+    )
+    fetch_eba.add_argument("--public-dir", type=Path, default=Path("data/public"))
+    fetch_eba.add_argument("--manifest", type=Path, default=Path("data/public_manifest.json"))
     args = parser.parse_args()
     if args.command == "run":
         print(json.dumps(run_pipeline(args.output_dir, args.exposures, args.counterparties, args.seed, not args.no_defects, ledger_break=args.ledger_break), indent=2))
@@ -67,6 +73,8 @@ def main() -> None:
                 args.publication_date,
             )
         )
+    elif args.command == "fetch-eba":
+        print(json.dumps(fetch_eba_files(args.public_dir, args.manifest), indent=2))
     elif args.command == "eba":
         summary = run_eba_enrichment(
             args.public_dir, args.output_dir, args.manifest, args.period
