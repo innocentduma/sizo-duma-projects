@@ -111,5 +111,19 @@ class EbaEnrichmentTests(unittest.TestCase):
                 "202506",
             )
 
+    def test_manifest_not_rewritten_when_inputs_unchanged(self) -> None:
+        manifest_path = Path(self.tmp.name) / "public_manifest.json"
+        derived = Path(self.tmp.name) / "derived"
+        run_eba_enrichment(self.public, derived, manifest_path, "202506")
+        first = manifest_path.read_bytes()
+        run_eba_enrichment(self.public, derived, manifest_path, "202506")
+        self.assertEqual(manifest_path.read_bytes(), first)
+        write(self.public / "tr_cre.csv", CRE_COLUMNS, [
+            {"LEI_Code": "LEI1", "NSA": "IE", "Period": "202506", "Item": "2520522",
+             "Label": "Exposure value", "Amount": 2.0, "Sheet": "Credit Risk_STA_a"},
+        ])
+        run_eba_enrichment(self.public, derived, manifest_path, "202506")
+        self.assertNotEqual(manifest_path.read_bytes(), first)
+
 if __name__ == "__main__":
     unittest.main()
