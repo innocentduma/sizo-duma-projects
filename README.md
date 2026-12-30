@@ -49,11 +49,11 @@ represented as deployed or tested here.
 Requires Python 3.10 or newer. There are no third-party dependencies;
 the project runs on the standard library only.
 
-Clone the portfolio repository and enter this project folder:
+Clone the standalone RiskDataHub repository:
 
 ```bash
-git clone https://github.com/innocentduma/sizo-duma-projects.git
-cd "sizo-duma-projects/RiskDataHub BCBS 239"
+git clone https://github.com/sizoduma/riskdatahub-bcbs239.git
+cd riskdatahub-bcbs239
 ```
 
 Install and run:
@@ -65,10 +65,13 @@ riskdatahub run --exposures 5000 --counterparties 1000 --seed 239 --no-defects
 python -m unittest discover -s tests -v
 ```
 
-Expected: `publication_status` is `READY` with `variance_eur` 0.0, and
-14 tests pass. Add `--ledger-break` to the run command to see the
-independent ledger control block publication (`BLOCKED`, variance
--100000.0).
+Expected: the clean `--no-defects` run is the READY demonstration, with
+`variance_eur` 0.0, and 28 tests pass. Add `--ledger-break` to the run
+command to simulate the FINANCE_GL control disagreeing with its loaded
+data by EUR 100,000; publication is BLOCKED (variance -100000.0).
+The default defect-injected run is also expected to be BLOCKED on quality
+and reconciliation; at seed 239 and 5,000 exposures its variance is
+-6839792.00.
 
 To reproduce the real-world EBA results, download the source files
 (about 229 MB, stored in `data/public/` and ignored by Git) and build
@@ -123,6 +126,7 @@ Outputs:
 
 - `data/synthetic/counterparties.csv`
 - `data/synthetic/exposures.csv`
+- `data/synthetic/source_control_totals.csv`
 - `outputs/run_summary.json`
 - `outputs/audit_log.jsonl`
 - `outputs/quality_issues.csv`
@@ -135,9 +139,13 @@ Outputs:
 - `outputs/remediation_register.csv`
 - `outputs/source_to_report_certificate.json`
 
-In the default defect-injected demonstration, the quality gate is expected to fail and
-`publication_status` is `BLOCKED`; this is intentional evidence that critical data defects are
-not silently treated as a successful report. Use `--no-defects` to verify the passing path.
+The source-to-report controls are independent of loading and aggregation, not independent of
+generation. They compare each source system's loaded record count and rounded EUR amount with
+pre-defect controls tied to the seed and requested portfolio sizes. In the default
+defect-injected demonstration, the quality and reconciliation gates are expected to fail and
+`publication_status` is `BLOCKED`; at seed 239 and 5,000 exposures, the reconciliation variance
+is -6839792.00. This is expected behavior, not a broken install. Use `--no-defects` for the
+READY demonstration.
 
 Run tests with:
 
@@ -203,8 +211,9 @@ the current licence, terms, API conditions, publication date and data dictionary
   control, encryption-at-rest, retention enforcement, a metadata service or a secure deployment.
 - The illustrative expected-loss calculation is `exposure Ã— PD Ã— LGD`; it is not a complete
   regulatory capital or IFRS 9 calculation.
-- The implemented reconciliation proves only that the aggregation preserves the input total.
-  It does not prove source accuracy, regulatory correctness or independent sign-off.
+- The reconciliation is a source-to-report control, independent of loading and aggregation,
+  not independent of generation. It does not prove source accuracy, regulatory correctness or
+  independent sign-off.
 - No Basel/LCR/FINREP template is represented as regulator-approved.
 - Proprietary tools are not claimed. Open-source metadata/quality tooling is a functional
   analogue, not Collibra, Informatica or Alation experience.
