@@ -125,5 +125,45 @@ class EbaEnrichmentTests(unittest.TestCase):
         run_eba_enrichment(self.public, derived, manifest_path, "202506")
         self.assertNotEqual(manifest_path.read_bytes(), first)
 
+    def test_fetch_eba_verifies_hash_and_skips_existing(self) -> None:
+        import hashlib
+        import io
+        import json as json_module
+
+        from riskdatahub.eba import fetch_eba_files
+
+        payloads = {name: f"fake-{name}".encode() for name in
+                    ("tr_cre.csv", "tr_sov.csv", "tr_oth.csv")}
+        manifest_path = Path(self.tmp.name) / "public_manifest.json"
+        manifest_path.write_text(json_module.dumps({"files": [
+            {"file_name": name, "sha256": hashlib.sha256(data).hexdigest()}
+            for name, data in payloads.items()
+        ]}), encoding="utf-8")
+        public = Path(self.tmp.name) / "fetch_public"
+        calls = []
+
+        def opener(request):
+            name = request.full_url.rsplit("/", 1)[-1]
+            calls.append(name)
+            return io.BytesIO(payloads[name])
+
+        results = fetch_eba_files(public, manifest_path, opener=opener)
+        self.assertEqual([r["status"] for r in results], ["downloaded_verified"] * 3)
+        self.assertEqual(sorted(calls), sorted(payloads))
+        for name, data in payloads.items():
+            self.assertEqual((public / name).read_bytes(), data)
+        results = fetch_eba_files(public, manifest_path, opener=opener)
+        self.assertEqual([r["status"] for r in results], ["skipped_verified"] * 3)
+        self.assertEqual(len(calls), 3)
+
+        def bad_opener(request):
+            return io.BytesIO(b"corrupted")
+
+        (public / "tr_cre.csv").unlink()
+        with self.assertRaises(ValueError):
+            fetch_eba_files(public, manifest_path, opener=bad_opener)
+        self.assertFalse((public / "tr_cre.csv").exists())
+        self.assertFalse((public / "tr_cre.csv.part").exists())
+
 if __name__ == "__main__":
     unittest.main()
