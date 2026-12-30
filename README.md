@@ -187,6 +187,22 @@ the current licence, terms, API conditions, publication date and data dictionary
 5. Trace a report field through the lineage mapping and BCBS 239 control (60 seconds).
 6. Close with limitations, target-state architecture and next delivery increment (45 seconds).
 
+## Real-world EBA enrichment
+
+Alongside the synthetic demonstration, the project derives two real-world tables from the
+EBA EU-wide Transparency Exercise. Download tr_cre.csv, tr_sov.csv and tr_oth.csv into
+data/public/ (ignored by Git, about 229 MB in total), set PYTHONPATH to src, and run:
+
+    python -m riskdatahub.cli eba --period 202506
+
+This writes data/public_manifest.json (SHA-256, row counts, columns, periods, bank counts)
+and, in data/derived/, own funds by NSA, sovereign direct exposure by NSA, and
+eba_202506_summary.json with reconciliation controls and publication_status.
+At period 202506 the derived tables cover 120 banks across 26 NSAs. Amounts are as reported
+by EBA and the unit is not asserted. EBA-derived figures are reported separately and are
+never blended with the synthetic exposures or ledger. See docs/data_sources.md for the
+locked item definitions and controls.
+
 ## License
 
 Project source code is under the MIT License. Dataset and regulatory-source terms are separate;

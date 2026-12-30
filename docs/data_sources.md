@@ -39,9 +39,23 @@
 6. Do not combine source data at incompatible grains without explicit modelling and caveats.
 7. Treat published data revisions as new snapshots; do not overwrite source history silently.
 
-The optional EBA import records a file and manifest only; its provider-specific dimensions and
-metrics need a reviewed mapping before use in a report. Public EBA aggregates are intentionally
-not blended with the fictional exposure rows.
+The optional EBA import records a file and manifest only. A reviewed mapping now exists for
+two items at reference period 202506, implemented by the eba CLI subcommand:
+
+| Derived table | Source file | Item | Definition |
+|---|---|---|---|
+| data/derived/own_funds_by_nsa_202506.csv | tr_oth.csv | 2520101 OWN FUNDS | One row per bank, all dimension codes 0, summed by NSA |
+| data/derived/sovereign_by_nsa_202506.csv | tr_sov.csv | 2520810 Direct exposures, gross carrying amount | Maturity=8 total bucket only, summed across country codes per bank, then by NSA |
+
+Controls: own funds reconciles bank-level to NSA-level totals (REC-EBA-OWN-001); sovereign
+maturity totals reconcile to the sum of maturity buckets 1 to 7 for every bank-country cell
+(REC-EBA-SOV-001). A break sets publication_status to BLOCKED and exits non-zero.
+data/public_manifest.json records byte size, SHA-256, row count, columns, periods and bank
+count for tr_cre.csv, tr_sov.csv and tr_oth.csv; the raw files stay outside Git.
+Amounts are reported as published by EBA and the unit is not asserted. Numeric country codes
+are summed and never labelled, because no codebook mapping has been reviewed. Credit
+exposure-class aggregates and NPE ratios are out of scope until their class hierarchy is
+documented. Public EBA aggregates are intentionally not blended with the fictional exposure rows.
 
 ## BCBS and regulatory references
 

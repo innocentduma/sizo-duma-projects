@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 
+from riskdatahub.eba import run_eba_enrichment
 from riskdatahub.pipeline import run_pipeline
 from riskdatahub.public_sources import (
     fetch_gleif_search,
@@ -39,6 +40,13 @@ def main() -> None:
     public_csv.add_argument("--source-url", required=True)
     public_csv.add_argument("--publication-date", required=True)
     public_csv.add_argument("--output-dir", type=Path, default=Path("data/public"))
+    eba = subparsers.add_parser(
+        "eba", help="build derived EBA Transparency Exercise tables by NSA"
+    )
+    eba.add_argument("--period", default="202506")
+    eba.add_argument("--public-dir", type=Path, default=Path("data/public"))
+    eba.add_argument("--output-dir", type=Path, default=Path("data/derived"))
+    eba.add_argument("--manifest", type=Path, default=Path("data/public_manifest.json"))
     args = parser.parse_args()
     if args.command == "run":
         print(json.dumps(run_pipeline(args.output_dir, args.exposures, args.counterparties, args.seed, not args.no_defects, ledger_break=args.ledger_break), indent=2))
@@ -59,6 +67,13 @@ def main() -> None:
                 args.publication_date,
             )
         )
+    elif args.command == "eba":
+        summary = run_eba_enrichment(
+            args.public_dir, args.output_dir, args.manifest, args.period
+        )
+        print(json.dumps(summary, indent=2))
+        if summary["publication_status"] != "READY":
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

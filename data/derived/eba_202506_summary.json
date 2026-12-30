@@ -1,0 +1,42 @@
+{
+  "project": "RiskDataHub",
+  "dataset": "EBA EU-wide Transparency Exercise",
+  "data_classification": "PUBLIC SUPERVISORY DISCLOSURE - REPORTED SEPARATELY FROM SYNTHETIC DATA",
+  "period": "202506",
+  "amount_unit": "As reported by EBA; unit not asserted",
+  "manifest": "data\\public_manifest.json",
+  "derived_tables": [
+    "data\\derived\\own_funds_by_nsa_202506.csv",
+    "data\\derived\\sovereign_by_nsa_202506.csv"
+  ],
+  "reconciliation": [
+    {
+      "control_id": "REC-EBA-OWN-001",
+      "source_file": "tr_oth.csv",
+      "item": "2520101",
+      "period": "202506",
+      "bank_count": 120,
+      "nsa_count": 26,
+      "source_total_amount_as_reported": 2057348.18,
+      "report_total_amount_as_reported": 2057348.18,
+      "variance_amount_as_reported": 0.0,
+      "status": "PASS"
+    },
+    {
+      "control_id": "REC-EBA-SOV-001",
+      "source_file": "tr_sov.csv",
+      "item": "2520810",
+      "period": "202506",
+      "maturity_total_code": "8",
+      "bank_count": 120,
+      "nsa_count": 26,
+      "bank_country_cells_checked": 2311,
+      "maturity_reconciliation_breaks": [],
+      "source_total_amount_as_reported": 4014760.6529,
+      "report_total_amount_as_reported": 4014760.6529,
+      "variance_amount_as_reported": 0.0,
+      "status": "PASS"
+    }
+  ],
+  "publication_status": "READY"
+}
