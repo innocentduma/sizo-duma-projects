@@ -204,6 +204,32 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
         writer.writeheader()
         writer.writerows(rows)
 
+def _write_manifest(manifest_path: Path, manifest: dict) -> bool:
+    """Write the manifest only when its content, excluding the generation
+    timestamp, has changed. Returns True when the file was written.
+
+    This keeps re-runs with unchanged source files idempotent: the manifest
+    stays byte-identical and the working tree stays clean, so a modified
+    manifest in Git always means a source file really changed.
+    """
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    if manifest_path.is_file():
+        try:
+            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            existing = None
+        if isinstance(existing, dict):
+            comparable_existing = {
+                k: v for k, v in existing.items() if k != "generated_at_utc"
+            }
+            comparable_new = {
+                k: v for k, v in manifest.items() if k != "generated_at_utc"
+            }
+            if comparable_existing == comparable_new:
+                return False
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return True
+
 def run_eba_enrichment(
     public_dir: Path = Path("data/public"),
     output_dir: Path = Path("data/derived"),
@@ -211,8 +237,7 @@ def run_eba_enrichment(
     period: str = "202506",
 ) -> dict:
     manifest = build_manifest(public_dir)
-    manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    _write_manifest(manifest_path, manifest)
 
     own_table, own_control = own_funds_by_nsa(public_dir, period)
     sov_table, sov_control = sovereign_by_nsa(public_dir, period)
