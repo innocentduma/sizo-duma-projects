@@ -24,6 +24,8 @@ def main() -> None:
     run.add_argument("--seed", type=int, default=int(os.getenv("RISKDATAHUB_SEED", "239")))
     run.add_argument("--output-dir", type=Path, default=Path(os.getenv("RISKDATAHUB_OUTPUT_DIR", "outputs")))
     run.add_argument("--no-defects", action="store_true", help="generate clean synthetic records")
+    run.add_argument("--ledger-break", action="store_true",
+                     help="shift the independent ledger control total to prove publication blocks")
     public = subparsers.add_parser("fetch-public", help="fetch optional public context data")
     public.add_argument("--output-dir", type=Path, default=Path("data/public"))
     public.add_argument("--world-bank-country", default="IRL")
@@ -39,7 +41,7 @@ def main() -> None:
     public_csv.add_argument("--output-dir", type=Path, default=Path("data/public"))
     args = parser.parse_args()
     if args.command == "run":
-        print(json.dumps(run_pipeline(args.output_dir, args.exposures, args.counterparties, args.seed, not args.no_defects), indent=2))
+        print(json.dumps(run_pipeline(args.output_dir, args.exposures, args.counterparties, args.seed, not args.no_defects, ledger_break=args.ledger_break), indent=2))
     elif args.command == "fetch-public":
         paths = [
             fetch_world_bank_indicator(args.output_dir, args.world_bank_country, args.world_bank_indicator)

@@ -63,6 +63,8 @@ def run_pipeline(
     counterparty_count: int = 20_000,
     seed: int = 239,
     inject_defects: bool = True,
+    ledger_break: bool = False,
+    ledger_break_eur: float = 100_000.0,
 ) -> dict:
     started = time.monotonic()
     project_root = Path(__file__).resolve().parents[2]
@@ -102,14 +104,20 @@ def run_pipeline(
     )
 
     total_source = sum(float(row["exposure_eur"]) for row in exposures)
+    # Independent ledger control total: derived from the source ledger,
+    # never from report rows. --ledger-break shifts it to prove the gate.
+    control_total = total_source + (ledger_break_eur if ledger_break else 0.0)
     counterparty_rows = _aggregate(exposures, "counterparty_id")
     country_rows = _aggregate(exposures, "country")
     sector_rows = _aggregate(exposures, "sector")
     report_total = sum(row["exposure_eur"] for row in counterparty_rows)
-    variance = round(report_total - total_source, 2)
+    variance = round(report_total - control_total, 2)
     reconciliation = {
         "control_id": "REC-EXP-001",
         "source_total_eur": round(total_source, 2),
+        "control_total_eur": round(control_total, 2),
+        "ledger_break_applied": ledger_break,
+        "ledger_break_eur": ledger_break_eur if ledger_break else 0.0,
         "report_total_eur": round(report_total, 2),
         "variance_eur": variance,
         "status": "PASS" if abs(variance) < quality_config["reconciliation_tolerance_eur"] else "FAIL",
