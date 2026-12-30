@@ -1,0 +1,101 @@
+{
+  "source_name": "EBA EU-wide Transparency Exercise",
+  "source_url": "https://www.eba.europa.eu/risk-analysis-and-data/eu-wide-transparency-exercise",
+  "classification": "PUBLIC SUPERVISORY DISCLOSURE - RAW FILES NOT STORED IN GIT",
+  "generated_at_utc": "2026-12-30T15:27:14.792932+00:00",
+  "amount_unit": "As reported by EBA; unit not asserted",
+  "files": [
+    {
+      "file_name": "tr_cre.csv",
+      "byte_size": 123180326,
+      "sha256": "a29ca3b808d4f51b6aa2d74ccb3cd39d05f416e10d26e16340cce45842637c99",
+      "row_count_excluding_header": 648951,
+      "columns": [
+        "LEI_Code",
+        "NSA",
+        "Period",
+        "Item",
+        "Label",
+        "Portfolio",
+        "Country",
+        "Country_rank",
+        "Exposure",
+        "Status",
+        "Perf_Status",
+        "NACE_codes",
+        "Amount",
+        "Row",
+        "Column",
+        "Sheet"
+      ],
+      "periods": [
+        "202409",
+        "202412",
+        "202503",
+        "202506"
+      ],
+      "bank_count": 120,
+      "file_modified_at_utc": "2026-12-30T09:44:33.716514+00:00",
+      "stored_in_git": false
+    },
+    {
+      "file_name": "tr_sov.csv",
+      "byte_size": 91038353,
+      "sha256": "33e85cba051fac4d42c76272fb00b830cf26d9cab26398db32cc100135a0956c",
+      "row_count_excluding_header": 448334,
+      "columns": [
+        "LEI_Code",
+        "NSA",
+        "Period",
+        "Item",
+        "Label",
+        "Country",
+        "Accounting_portfolio",
+        "Maturity",
+        "Amount",
+        "Row",
+        "Column",
+        "Sheet"
+      ],
+      "periods": [
+        "202412",
+        "202506"
+      ],
+      "bank_count": 120,
+      "file_modified_at_utc": "2026-12-30T09:48:36.866652+00:00",
+      "stored_in_git": false
+    },
+    {
+      "file_name": "tr_oth.csv",
+      "byte_size": 15110064,
+      "sha256": "1785417e172907b3a49623eb13e2cc6c7af26a02ae982bfe2ba3a70f782e4104",
+      "row_count_excluding_header": 91277,
+      "columns": [
+        "LEI_Code",
+        "NSA",
+        "Period",
+        "Item",
+        "Label",
+        "ASSETS_FV",
+        "ASSETS_Stages",
+        "Exposure",
+        "Financial_instruments",
+        "Amount",
+        "Fin_end_year",
+        "n_quarters",
+        "Row",
+        "Column",
+        "Sheet"
+      ],
+      "periods": [
+        "202409",
+        "202412",
+        "202503",
+        "202506"
+      ],
+      "bank_count": 120,
+      "file_modified_at_utc": "2026-12-30T09:49:18.491744+00:00",
+      "stored_in_git": false
+    }
+  ]
+}

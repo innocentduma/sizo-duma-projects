@@ -1,0 +1,25 @@
+{
+  "as_of_date": "2026-09-30",
+  "quality_score_gate_pct": 99.0,
+  "reconciliation_tolerance_eur": 0.01,
+  "collateral_max_age_days": 365,
+  "critical_data_elements": [
+    "exposure_id",
+    "counterparty_id",
+    "lei",
+    "exposure_eur",
+    "currency",
+    "pd",
+    "lgd",
+    "as_of_date"
+  ],
+  "rules": [
+    {"rule_id": "DQ-UNI-001", "field": "exposure_id", "dimension": "uniqueness", "severity": "HIGH"},
+    {"rule_id": "DQ-COM-001", "field": "lei", "dimension": "completeness", "severity": "HIGH"},
+    {"rule_id": "DQ-VAL-001", "field": "currency", "dimension": "validity", "severity": "HIGH"},
+    {"rule_id": "DQ-VAL-002", "field": "rating", "dimension": "validity", "severity": "MEDIUM"},
+    {"rule_id": "DQ-VAL-003", "field": "exposure_eur", "dimension": "validity", "severity": "HIGH"},
+    {"rule_id": "DQ-TIM-001", "field": "collateral_valuation_date", "dimension": "timeliness", "severity": "MEDIUM"},
+    {"rule_id": "DQ-VAL-004", "field": "pd/lgd", "dimension": "validity", "severity": "HIGH"}
+  ]
+}

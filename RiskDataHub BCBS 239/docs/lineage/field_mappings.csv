@@ -1,0 +1,23 @@
+report,report_field,business_term,source_system,source_dataset,source_field,transformation,quality_control,owner,classification
+Risk Exposure,reporting_date,Reporting date,RISK_HUB,exposures,as_of_date,Cast to date and select approved close date,DQ-TIM-001,Regulatory Reporting,Confidential
+Risk Exposure,exposure_id,Exposure identifier,CREDIT_CORE,exposures,exposure_id,Preserve source identifier and detect duplicates,DQ-UNI-001,Credit Data Owner,Confidential
+Risk Exposure,counterparty_id,Counterparty identifier,CREDIT_CORE,exposures,counterparty_id,Map through governed counterparty crosswalk,DQ-COM-001,Counterparty Data Owner,Confidential
+Risk Exposure,lei,Legal Entity Identifier,CUSTOMER_MASTER,counterparties,lei,Trim and validate format; no synthetic ID is a real LEI,DQ-COM-001,Counterparty Data Owner,Confidential
+Risk Exposure,country,Counterparty country,CUSTOMER_MASTER,counterparties,country,Map to approved ISO country code,DQ-VAL-005,Counterparty Data Owner,Confidential
+Risk Exposure,sector,Counterparty sector,CUSTOMER_MASTER,counterparties,sector,Map to governed sector taxonomy,DQ-VAL-006,Risk Data Owner,Confidential
+Risk Exposure,currency,Exposure currency,CREDIT_CORE,exposures,currency,Map to ISO currency code; FX not applied in baseline,DQ-VAL-001,Credit Data Owner,Confidential
+Risk Exposure,exposure_eur,Exposure amount,CREDIT_CORE,exposures,exposure_eur,Cast numeric and aggregate without dropping exceptions,DQ-VAL-003,Credit Data Owner,Confidential
+Risk Exposure,limit_eur,Approved limit,CREDIT_CORE,exposures,limit_eur,Cast numeric and join limit snapshot,DQ-VAL-007,Credit Data Owner,Confidential
+Risk Exposure,pd,Probability of default,RISK_ENGINE,exposures,pd,Validate decimal range from 0 to 1,DQ-VAL-004,Credit Risk,Confidential
+Risk Exposure,lgd,Loss given default,RISK_ENGINE,exposures,lgd,Validate decimal range from 0 to 1,DQ-VAL-004,Credit Risk,Confidential
+Risk Exposure,expected_loss_eur,Expected loss,RISK_HUB,exposures,exposure_eur|pd|lgd,Exposure multiplied by PD multiplied by LGD,DQ-VAL-004,Credit Risk,Confidential
+Risk Exposure,collateral_eur,Collateral value,COLLATERAL,exposures,collateral_eur,Aggregate eligible collateral after valuation checks,DQ-VAL-008,Collateral Owner,Confidential
+Risk Exposure,collateral_valuation_date,Collateral valuation date,COLLATERAL,exposures,collateral_valuation_date,Cast to date and check freshness,DQ-TIM-001,Collateral Owner,Confidential
+Risk Exposure,rating,Risk rating,RISK_ENGINE,exposures,rating,Apply versioned rating crosswalk,DQ-VAL-002,Credit Risk,Confidential
+Risk Exposure,is_npl,Non-performing loan flag,CREDIT_CORE,exposures,is_npl,Normalise boolean and validate source definition,DQ-VAL-009,Credit Data Owner,Confidential
+Risk Exposure,source_system,Source system,RISK_HUB,exposures,source_system,Preserve immutable provenance,DQ-COM-002,Data Platform Owner,Internal
+Risk Exposure,record_count,Exposure record count,RISK_HUB,exposures,exposure_id,Count records including flagged exceptions,REC-EXP-001,Pipeline Owner,Internal
+Risk Exposure,report_total_eur,Aggregated exposure total,RISK_HUB,exposures,exposure_eur,Sum by counterparty and reconcile to source,REC-EXP-001,Finance Controller,Confidential
+Risk Exposure,run_id,Pipeline run identifier,ORCHESTRATOR,audit_log,run_id,Generate unique run identifier and retain event,CTL-AUD-001,Platform Owner,Internal
+Risk Exposure,quality_status,Quality gate status,QUALITY_SERVICE,quality_results,gate,Aggregate critical rule results to gate,CTL-DQ-001,Data Governance Lead,Internal
+Risk Exposure,remediation_status,Issue remediation status,ISSUE_REGISTER,quality_issues,status,Join latest approved issue state,CTL-ISS-001,Data Steward,Internal
