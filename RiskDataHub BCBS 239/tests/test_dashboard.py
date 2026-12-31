@@ -46,7 +46,9 @@ class DashboardTest(unittest.TestCase):
             self.assertAlmostEqual(self.d[key + "_exposure"].exposure_eur.sum(), self.d["run_summary"]["gross_exposure_eur"], 1)
         checks = self.d["eba_202506_summary"]["reconciliation"]
         self.assertEqual({x["status"] for x in checks}, {"PASS"})
-        self.assertTrue(all(abs(float(x["variance_eur_million"])) <= 0.01 for x in checks))
+        self.assertEqual({x["control_id"]: float(x["variance_eur_million"]) for x in checks},
+                         {"REC-EBA-OWN-001": 0.0, "REC-EBA-SOV-001": 0.0, "REC-EBA-CRE-001": -0.0001})
+        app.credit_view(self.d, ["AT"])
         self.assertIn(119, [int(x["named_bank_count"]) for x in checks])
 
     def test_counterparty_filters(self):

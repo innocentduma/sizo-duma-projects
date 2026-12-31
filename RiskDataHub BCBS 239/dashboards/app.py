@@ -42,6 +42,10 @@ CSS = """body{margin:0;background:#f3f5f8;color:#1f2933;font:14px system-ui,sans
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}.card h3{margin:4px 0}
 .pill{display:inline-block;border-radius:20px;padding:4px 12px;color:#fff;font-weight:700}
+header{background:linear-gradient(90deg,#17212f,#0072B2);color:#fff;border-radius:12px;padding:14px 20px;margin-bottom:14px}
+header h2{margin:0 0 4px}.side input{display:none}.side label{border-radius:8px;margin:2px 0}.side label:hover{background:#ffffff1a}
+.side label:has(input:checked){background:#0072B2;font-weight:700}.kpis .card{border-top:4px solid #0072B2}.kpis h3{font-size:19px}
+footer{border-top:1px solid #ccd3dc;padding-top:10px;color:#52606d}
 @media(max-width:800px){.side{position:static;width:auto}.side label{display:inline-block}.main{margin:0;padding:10px}}"""
 
 def pill(text):
@@ -50,9 +54,21 @@ def pill(text):
 
 def table(df, id=None, **extra):
     kw = {"id": id} if id else {}
-    return html.Div(dash_table.DataTable(data=df.to_dict("records"), columns=[{"name": c, "id": c} for c in df.columns],
-        sort_action="native", filter_action="native", export_format="csv", page_size=10,
-        style_table={"overflowX": "auto"}, style_header={"fontWeight": "bold"}, style_cell={"textAlign": "left", "whiteSpace": "normal"}, **kw, **extra), className="card")
+    cols = []
+    for c in df.columns:
+        col = {"name": c.replace("_", " "), "id": c}
+        if pd.api.types.is_float_dtype(df[c]):
+            col.update(type="numeric", format={"specifier": ",.2f"})
+        cols.append(col)
+    rules = [{"if": {"row_index": "odd"}, "backgroundColor": "#f6f8fa"}]
+    if "nsa" in df.columns:
+        rules.append({"if": {"filter_query": '{nsa} = "OT"'}, "backgroundColor": "#fdf0d5", "fontStyle": "italic"})
+    rules += [{"if": {"filter_query": f'{{status}} = "{v}"', "column_id": "status"}, "color": c, "fontWeight": "bold"}
+              for v, c in (("PASS", GREEN), ("FAIL", RED)) if "status" in df.columns]
+    extra.setdefault("style_data_conditional", rules)
+    return html.Div(dash_table.DataTable(data=df.to_dict("records"), columns=cols, sort_action="native", filter_action="native",
+        export_format="csv", page_size=10, style_table={"overflowX": "auto"}, style_header={"fontWeight": "bold", "backgroundColor": "#e8eef5"},
+        style_cell={"textAlign": "left", "whiteSpace": "normal", "padding": "6px 10px", "fontFamily": "system-ui"}, **kw, **extra), className="card")
 
 def graph(fig, source, id=None):
     fig.update_layout(height=380, margin=dict(l=10, r=10, t=50, b=10), title_font_size=15)
@@ -141,27 +157,58 @@ def credit_kpis(d):
     return cards([('Credit original exposure, 2520501', fmt('original_exposure_eur_million')),
                   ('Credit exposure value, 2520521', fmt('exposure_value_eur_million')),
                   ('Credit risk amount, 2520531', fmt('risk_exposure_amount_eur_million')),
-                  ('of which STA / IRB', f"{m['risk_exposure_amount_sta_eur_million']['report_total_eur_million']:,.1f} / {m['risk_exposure_amount_irb_eur_million']['report_total_eur_million']:,.1f}")])
+                  *[(f"{n} (share of credit risk amount)", f"EUR {m[k]['report_total_eur_million']:,.1f} million, {100 * m[k]['report_total_eur_million'] / m['risk_exposure_amount_eur_million']['report_total_eur_million']:.1f}%")
+                    for n, k in (("STA", "risk_exposure_amount_sta_eur_million"), ("IRB", "risk_exposure_amount_irb_eur_million"))]])
 
 def credit_stacked(d, chosen=None):
-    df = subset(d['credit_by_nsa_202506'].copy(), 'nsa', chosen)
+    full = d['credit_by_nsa_202506']
+    total = full.risk_exposure_amount_eur_million.sum()
+    df = subset(full.copy(), 'nsa', chosen)
+    if df.empty:
+        return html.Div('No rows match these filters.', className='card')
     df = df.sort_values('risk_exposure_amount_eur_million', ascending=True)
     long = df.melt(id_vars='nsa', value_vars=['risk_exposure_amount_sta_eur_million', 'risk_exposure_amount_irb_eur_million'], var_name='approach', value_name='eur_million')
     long['approach'] = long['approach'].map({'risk_exposure_amount_sta_eur_million': 'STA', 'risk_exposure_amount_irb_eur_million': 'IRB'})
     fig = px.bar(long, x='eur_million', y='nsa', color='approach', orientation='h', barmode='stack', title='Credit risk exposure amount by NSA, STA vs IRB (item 2520531)', labels={'eur_million': 'EUR million', 'nsa': 'NSA'}, color_discrete_sequence=[BLUE, ORANGE])
-    fig.update_layout(height=650)
+    fig.for_each_trace(lambda t: t.update(customdata=[100 * v / total for v in t.x]))
+    fig.update_layout(height=650, legend={'orientation': 'h', 'y': 1.02, 'title': None})
     fig.update_xaxes(tickformat=',.0f')
-    fig.update_traces(hovertemplate='%{y}<br>%{fullData.name}: EUR %{x:,.2f} million<extra></extra>')
-    return graph(fig, 'credit_by_nsa_202506.csv')
+    fig.update_traces(hovertemplate='%{y}<br>%{fullData.name}: EUR %{x:,.2f} million<br>%{customdata:.2f}% of full total<extra></extra>')
+    out = graph(fig, 'credit_by_nsa_202506.csv')
+    fig.update_layout(height=650, margin_t=80)
+    fig.update_yaxes(dtick=1)
+    return out
 
-def nsa_map(d):
+ISO3 = dict(zip("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE NO IS LI".split(),
+    "AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE NOR ISL LIE".split()))
+
+def nsa_map(d, chosen=None):
     df = d['credit_by_nsa_202506'].copy()
-    df = df[df.nsa != 'OT']
+    df['share'] = 100 * df.risk_exposure_amount_eur_million / df.risk_exposure_amount_eur_million.sum()
+    df = df[df.nsa != 'OT'].copy()
+    df['iso3'] = df.nsa.map(ISO3)
+    df = df.dropna(subset=['iso3'])
     df['country'] = df.nsa.map(ISO2_NAME)
-    df = df.dropna(subset=['country'])
-    fig = px.choropleth(df, locations='country', locationmode='country names', color='risk_exposure_amount_eur_million', hover_name='country', hover_data={'nsa': True, 'risk_exposure_amount_eur_million': ':,.1f', 'country': False}, scope='europe', title='Credit risk exposure amount by NSA country (OT aggregate excluded)', labels={'risk_exposure_amount_eur_million': 'EUR million'}, color_continuous_scale='Blues')
-    fig.update_layout(height=550, geo=dict(showframe=False, showcoastlines=True))
-    return graph(fig, 'credit_by_nsa_202506.csv; OT aggregate has no country and is not mapped')
+    fig = px.choropleth(df, locations='iso3', color='risk_exposure_amount_eur_million', scope='europe', hover_name='country', custom_data=['nsa', 'share'],
+        title='Credit risk amount, item 2520531, 202506 (OT excluded)', labels={'risk_exposure_amount_eur_million': 'EUR million'}, color_continuous_scale='Blues')
+    fig.update_traces(hovertemplate='<b>%{hovertext}</b> (%{customdata[0]})<br>EUR %{z:,.1f} million<br>%{customdata[1]:.2f}% of full total<extra></extra>',
+        marker_line_width=[3 if chosen and n in chosen else 0.5 for n in df.nsa], marker_line_color=[ORANGE if chosen and n in chosen else '#666' for n in df.nsa])
+    fig.update_layout(height=650, geo=dict(showframe=False, showcoastlines=True))
+    out = graph(fig, 'credit_by_nsa_202506.csv; OT aggregate has no country and is not mapped. Orange outline: selected NSA. Map shapes load from cdn.plot.ly (internet needed)')
+    fig.update_layout(height=650)
+    return out
+
+def ranking(d, chosen=None):
+    df = d['credit_by_nsa_202506'][['nsa', 'named_bank_count', 'risk_exposure_amount_eur_million']].copy()
+    df['share_of_full_total_pct'] = (100 * df.risk_exposure_amount_eur_million / df.risk_exposure_amount_eur_million.sum()).round(2)
+    df = df.sort_values('risk_exposure_amount_eur_million', ascending=False)
+    df.insert(0, 'rank', ['aggregate' if n == 'OT' else str(int((df[df.nsa != 'OT'].risk_exposure_amount_eur_million > v).sum()) + 1)
+                          for n, v in zip(df.nsa, df.risk_exposure_amount_eur_million)])
+    return table(subset(df, 'nsa', chosen))
+
+def credit_view(d, chosen=None):
+    return [row(credit_stacked(d, chosen), nsa_map(d, chosen)), html.H3('NSA ranking: credit risk amount, item 2520531, EUR million'), ranking(d, chosen)]
+
 def scope_points(d):
     e = d["eba_202506_summary"]
     checks = {c["control_id"]: c for c in e["reconciliation"]}
@@ -177,7 +224,7 @@ def scope_points(d):
         f"risk exposure amount item 2520531 total {cre['measures']['risk_exposure_amount_eur_million']['report_total_eur_million']} {e['amount_unit']} "
         f"(STA {cre['measures']['risk_exposure_amount_sta_eur_million']['report_total_eur_million']}, IRB {cre['measures']['risk_exposure_amount_irb_eur_million']['report_total_eur_million']}).",
         f"A passing control shows only that each report total equals the sum of its selected source rows, checked separately for items {own['item']} "
-        f"and {sov['item']} (maturity {sov['maturity_total_code']}). It does not show that the source data is complete or correctly reported.",
+        f"and {sov['item']} (maturity {sov['maturity_total_code']}), and for the credit items (variance {cre['variance_eur_million']}). It does not show that the source data is complete or correctly reported.",
         "Totals are grouped by supervisory authority. They are not national banking-system totals.",
         "Own funds and sovereign direct exposure measure different things, so dividing one by the other would not give a capital, coverage or leverage measure. "
         "No non-performing loan item has been selected or verified, so no figure is shown. Adding one needs a confirmed item code, population and denominator "
@@ -250,13 +297,13 @@ def page(name, d):
             cards([("Country codes", f"{len(decoded)} decoded, {len(undecoded)} undecoded")] +
                   [(c["control_id"], [f"EUR {float(c['report_total_eur_million']):,.4f} million ", pill(c["status"])]) for c in checks]),
             credit_kpis(d),
-            row(credit_stacked(d), nsa_map(d)),
-            table(pd.DataFrame(checks).astype(str)),
-            html.Div([html.H4("Unit evidence (Eurobank)")] + [html.P([html.B(f"{k}: "), str(v)]) for k, v in e["evidence"].items()], className="card"),
-            reset("eba-reset"), pick("nsa", d["own_funds_by_nsa_202506"].nsa, "Filter NSA"), dcc.Loading(html.Div(nsa(d, None), id="nsa-view"))]
+            reset("eba-reset"), pick("nsa", d["own_funds_by_nsa_202506"].nsa, "Filter NSA: updates charts, map outline and tables"),
+            dcc.Loading(html.Div(credit_view(d), id="credit-view")), dcc.Loading(html.Div(nsa(d, None), id="nsa-view")),
+            html.H3("Controls"), table(pd.DataFrame([{k: v for k, v in c.items() if not isinstance(v, (dict, list))} for c in checks]).fillna("").astype(str)),
+            html.Div([html.H4("Unit evidence (Eurobank)")] + [html.P([html.B(f"{k}: "), str(v)]) for k, v in e["evidence"].items()], className="card"),]
     label = "REAL PUBLIC DATA (EBA 202506, EUR million)" if real else "SYNTHETIC DEMONSTRATION DATA"
     files = "data/derived" if real else "outputs, governance, docs"
-    return html.Div([html.H2(name), html.B(label), *body, html.Footer(f"{label}. Generated from files in {files}. Not a compliance claim.")])
+    return html.Div([html.Header([html.H2(name), html.B(label)]), *body, html.Footer(f"{label}. Generated from files in {files}. Not a compliance claim.")])
 
 def build(d):
     app = Dash(__name__, suppress_callback_exceptions=True)
@@ -275,6 +322,7 @@ def build(d):
     on(Output("issues", "data"), Input("severity", "value"), Input("rules", "clickData"))(lambda v, c: issues(d, v, c))
     on(Output("severity", "value"), Output("rules", "clickData"), Input("dq-reset", "n_clicks"), prevent_initial_call=True)(lambda n: (None, None))
     on(Output("nsa-view", "children"), Input("nsa", "value"))(lambda v: nsa(d, v))
+    on(Output("credit-view", "children"), Input("nsa", "value"))(lambda v: credit_view(d, v))
     on(Output("nsa", "value"), Input("eba-reset", "n_clicks"), prevent_initial_call=True)(lambda n: None)
     return app
 
