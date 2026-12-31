@@ -23,3 +23,16 @@ Use the following outputs as the initial source tables:
 
 In a real dashboard, apply access controls and confirm definitions with risk/report owners before
 publishing any metric.
+
+## Dash app
+
+Run from the repository root (or the portfolio project folder), after the Quickstart:
+
+    pip install -r dashboards/requirements.txt
+    python -m riskdatahub.cli run --exposures 5000 --counterparties 1000 --seed 239 --no-defects
+    python dashboards/app.py --port 8050
+
+Dependencies: dash (app and tables), plotly (charts), pandas (data loading).
+
+## Screenshots
+None yet.

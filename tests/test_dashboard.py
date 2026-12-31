@@ -1,0 +1,44 @@
+import sys, tempfile, unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "dashboards"), str(ROOT / "src")]
+try:
+    import app
+except ImportError:
+    app = None
+from riskdatahub.pipeline import run_pipeline
+
+@unittest.skipUnless(app, "dashboard dependencies not installed")
+class DashboardTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(); out = Path(cls.tmp.name) / "outputs"
+        run_pipeline(out, 5000, 1000, 239, True); cls.bad = app.load(ROOT, out)
+        run_pipeline(out, 5000, 1000, 239, False, ledger_break=True); cls.broken = app.load(ROOT, out)
+        run_pipeline(out, 5000, 1000, 239, False); cls.d = app.load(ROOT, out)
+    @classmethod
+    def tearDownClass(cls): cls.tmp.cleanup()
+    def test_synthetic_locked_figures(self):
+        s = self.d["run_summary"]
+        self.assertEqual((s["gross_exposure_eur"], s["lineage_coverage_pct"], self.d["reconciliation"]["variance_eur"]), (12541876992.0, 100.0, 0.0))
+        self.assertEqual(self.broken["reconciliation"]["variance_eur"], -100000.0)
+        self.assertEqual(self.bad["reconciliation"]["variance_eur"], -6839792.0)
+    def test_eba_locked_totals(self):
+        self.assertAlmostEqual(self.d["own_funds_by_nsa_202506"].own_funds_eur_million.sum(), 2057348.18, 1)
+        self.assertAlmostEqual(self.d["sovereign_by_nsa_202506"].sovereign_direct_exposure_eur_million.sum(), 4014760.6529, 2)
+    def test_status_table(self):
+        got = dict(zip([p.split()[0] for p in self.d["principles"].principle], self.d["principles"].status))
+        want = {str(i): "Proved" if i in (3, 4) else "Not proved" if i in (10, 11) else "Not applicable" if i > 11 else "Partly proved" for i in range(1, 15)}
+        self.assertEqual(got, want)
+    def test_pages_and_filters(self):
+        for d in (self.d, self.bad):
+            for name in app.PAGES: app.page(name, d)
+        level = self.bad["quality_issues"].severity.iloc[0]
+        self.assertEqual({r["severity"] for r in app.issues(self.bad, [level])}, {level})
+        rule = self.bad["quality_issues"].rule_id.iloc[0]
+        self.assertEqual({r["rule_id"] for r in app.issues(self.bad, None, {"points": [{"x": rule}]})}, {rule})
+        self.assertEqual(list(app.subset(self.d["sector_exposure"], "sector", ["Public Sector"]).sector), ["Public Sector"])
+        app.nsa(self.d, ["AT"])
+    def test_missing_file_message(self):
+        with self.assertRaisesRegex(FileNotFoundError, "riskdatahub.cli run"):
+            app.load(ROOT, Path(self.tmp.name) / "none")
