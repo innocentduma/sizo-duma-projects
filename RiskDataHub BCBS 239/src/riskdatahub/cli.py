@@ -47,6 +47,7 @@ def main() -> None:
     eba.add_argument("--public-dir", type=Path, default=Path("data/public"))
     eba.add_argument("--output-dir", type=Path, default=Path("data/derived"))
     eba.add_argument("--manifest", type=Path, default=Path("data/public_manifest.json"))
+    eba.add_argument("--metadata", type=Path)
     fetch_eba = subparsers.add_parser(
         "fetch-eba",
         help="download EBA Transparency Exercise CSVs into data/public with SHA-256 verification",
@@ -76,9 +77,12 @@ def main() -> None:
     elif args.command == "fetch-eba":
         print(json.dumps(fetch_eba_files(args.public_dir, args.manifest), indent=2))
     elif args.command == "eba":
-        summary = run_eba_enrichment(
-            args.public_dir, args.output_dir, args.manifest, args.period
-        )
+        try:
+            summary = run_eba_enrichment(
+                args.public_dir, args.output_dir, args.manifest, args.period, args.metadata
+            )
+        except FileNotFoundError as error:
+            raise SystemExit(str(error)) from error
         print(json.dumps(summary, indent=2))
         if summary["publication_status"] != "READY":
             raise SystemExit(1)

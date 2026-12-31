@@ -51,9 +51,37 @@ Controls: own funds reconciles bank-level to NSA-level totals (REC-EBA-OWN-001);
 maturity totals reconcile to the sum of maturity buckets 1 to 7 for every bank-country cell
 (REC-EBA-SOV-001). A break sets publication_status to BLOCKED and exits non-zero.
 data/public_manifest.json records byte size, SHA-256, row count, columns, periods and bank
-count for tr_cre.csv, tr_sov.csv and tr_oth.csv; the raw files stay outside Git.
-Amounts are reported as published by EBA and the unit is not asserted. Numeric country codes
-are summed and never labelled, because no codebook mapping has been reviewed. Credit
+counts for tr_cre.csv, tr_sov.csv and tr_oth.csv; documentation downloads are also recorded
+with byte size and SHA-256. Raw files stay outside Git.
+
+For TE2025 Full_database 883401, `TR_Metadata.xlsx` (2,782,361 bytes,
+SHA-256 `8110aea2ed614bc86cb5e00058787e8fe2b5e1ce816a5ec1f9346647668eb5df`)
+contains the 360-row Country sheet with Country, Label and ISO_code columns.
+The runtime decodes numeric sovereign Country values from that sheet and blocks publication
+when any code is undecoded. The published mappings include `0` → “Total / No breakdown” /
+`00`, `1` → Austria / `AT`, `10` → Germany / `DE`, `43` → United States / `US`, and `903` →
+“Other Countries x28”. NSA is already an ISO country code. `SDD.xlsx` is 58,751 bytes
+(SHA-256 `8b7fdf40bacb79d0bd51564c4cc157f68261a2290a209db18df9fa8eb6ee66cb`).
+`CSV_and_Tools_guide_Transparency_2025.pdf` is 1,110,181 bytes
+(SHA-256 `bee4de9c8621b941d2ea48d921ae2f0c18c2e3806798cb26aa5218d8c498393d`).
+The guide, page 1, states: “Detailed data for 119 banks from 25 countries.”
+Its Amount definition describes only the value the variable assumes and gives no unit.
+
+The EUR-million unit is supported by the EBA individual-results PDF for Eurobank
+(LEI `JEUVK5RWVJEN8W0C9M24`):
+[individual results PDF](https://eba.europa.eu/assets/TE2025/Banks_individuals_results/883401/GR_JEUVK5RWVJEN8W0C9M24_TR_2025.pdf).
+The Capital template header reads “(mln EUR, %)” and OWN FUNDS for 202506 is displayed as
+10,132. In `tr_oth.csv`, the same LEI, period and item 2520101 has Amount 10132.42478735.
+This confirms CSV amounts are unrounded EUR millions. Sovereign template amounts are also
+in mln EUR.
+
+The “Other banks” sheet in `TR_Metadata.xlsx`, titled “List of banks included in the aggregate
+All Other banks”, defines the `XXXXXXXXXXXXXXXXXXXX` / `OT` row as banks not in the named 119;
+it is included in the totals as a separate aggregate. Therefore results report 119 named banks
+and one aggregate row, not 120 named banks. NSA is already an ISO country code. The 25 country
+count excludes `OT`, which is labelled “OT (All Other banks)” in derived tables. Numeric
+sovereign Country values are decoded through the metadata Country sheet, not inferred from
+general knowledge. Credit
 exposure-class aggregates and NPE ratios are out of scope until their class hierarchy is
 documented. Public EBA aggregates are intentionally not blended with the fictional exposure rows.
 

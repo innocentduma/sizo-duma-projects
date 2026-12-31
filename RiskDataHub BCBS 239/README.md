@@ -7,8 +7,7 @@
 
 RiskDataHub demonstrates a governed path from risk exposure source data to aggregated reporting:
 ingest and profile â†’ validate â†’ aggregate â†’ reconcile â†’ document lineage â†’ record evidence.
-It is designed to show the data-management and consulting capabilities relevant to an FS Risk
-and Finance Data Consultant role.
+It demonstrates practical data management for reviewers in risk and finance data roles.
 
 ## What works today
 
@@ -39,15 +38,14 @@ flowchart LR
   G --> J[MI dashboard / regulatory-report prototype]
 ```
 
-The current executable baseline is intentionally lightweight and runs with Python's standard
-library. PostgreSQL/dbt/Airflow/OpenMetadata/Superset are documented as target enterprise
-integrations and modeled in `docs/architecture/target_architecture.md`; they are not falsely
-represented as deployed or tested here.
+The synthetic pipeline runs with Python's standard library. EBA workbook metadata decoding
+uses `openpyxl`, installed by the Quickstart requirements. PostgreSQL/dbt/Airflow/OpenMetadata/
+Superset are documented as target integrations and modeled in
+`docs/architecture/target_architecture.md`; they are not represented as deployed or tested here.
 
 ## Quickstart
 
-Requires Python 3.10 or newer. There are no third-party dependencies;
-the project runs on the standard library only.
+Requires Python 3.10 or newer.
 
 Clone the standalone RiskDataHub repository:
 
@@ -66,7 +64,7 @@ python -m unittest discover -s tests -v
 ```
 
 Expected: the clean `--no-defects` run is the READY demonstration, with
-`variance_eur` 0.0, and 28 tests pass. Add `--ledger-break` to the run
+`variance_eur` 0.0, and 33 tests pass. Add `--ledger-break` to the run
 command to simulate the FINANCE_GL control disagreeing with its loaded
 data by EUR 100,000; publication is BLOCKED (variance -100000.0).
 The default defect-injected run is also expected to be BLOCKED on quality
@@ -82,13 +80,26 @@ riskdatahub fetch-eba
 riskdatahub eba --period 202506
 ```
 
-`fetch-eba` downloads `tr_cre.csv`, `tr_sov.csv` and `tr_oth.csv` from
-the EBA and verifies each file against the SHA-256 recorded in
-`data/public_manifest.json` before accepting it. Expected results at
-period 202506: 120 banks, 26 NSAs, own funds total 2057348.18 and
-sovereign direct exposure total 4014760.6529, amounts as reported by
-EBA with the unit not asserted, both reconciliation controls `PASS`
-with variance 0.0, `publication_status` `READY`.
+`fetch-eba` downloads the three CSVs and `TR_Metadata.xlsx`, `SDD.xlsx`,
+and `CSV_and_Tools_guide_Transparency_2025.pdf` from the TE2025 database.
+Every documentation file is checked against its pinned SHA-256; downloaded
+file hashes and byte sizes are recorded in `data/public_manifest.json`.
+Raw downloads remain ignored by Git. Expected period 202506 results are
+119 named banks plus one separately reported “All Other banks” aggregate,
+and 25 countries plus the `OT` aggregate. Own funds total 2057348.18 EUR
+million; sovereign direct exposure total 4014760.6529 EUR million. Both
+reconciliation controls pass with variance 0.0, 2311 bank-country cells
+checked and zero maturity breaks. Country codes are decoded from the
+official `TR_Metadata.xlsx` Country sheet; any undecoded code blocks
+publication.
+
+The amount unit is supported by the EBA individual-results PDF for
+Eurobank (LEI `JEUVK5RWVJEN8W0C9M24`): the capital-template header is
+“(mln EUR, %)” and OWN FUNDS for 202506 is displayed as 10,132. The
+matching `tr_oth.csv` row (item 2520101, same LEI and period) is
+10132.42478735, confirming the unrounded CSV value is in EUR million.
+The CSV guide itself defines Amount only as the value the variable
+assumes, without stating a unit.
 
 
 ## Run locally
@@ -172,7 +183,7 @@ no performance or control effectiveness claim is made about a real institution.
 
 The matrix at [`governance/bcbs239_control_matrix.csv`](governance/bcbs239_control_matrix.csv)
 maps demo controls to the 14 principles in the BCBS paper (four overarching principles and ten
-risk-reporting principles). The job description's broader themes (for example issue management,
+risk-reporting principles). Broader themes (for example issue management,
 classification accuracy and remediation) are represented as control attributes, not incorrectly
 claimed as additional formal BCBS 239 principles. The mapping is a learning aid, not a legal
 interpretation. See [BIS BCBS 239](https://www.bis.org/publ/bcbs239.htm).
@@ -218,9 +229,9 @@ the current licence, terms, API conditions, publication date and data dictionary
 - Proprietary tools are not claimed. Open-source metadata/quality tooling is a functional
   analogue, not Collibra, Informatica or Alation experience.
 
-## Role mapping
+## Reviewer reference
 
-| EY role capability | Repository evidence |
+| Risk and finance data capability | Repository evidence |
 |---|---|
 | Requirements and stakeholder engagement | Workshop pack, user stories, acceptance criteria |
 | Data governance and BCBS 239 | Principle/control matrix, owners, issue evidence |
@@ -252,10 +263,12 @@ data/public/ (ignored by Git, about 229 MB in total), with SHA-256 verification 
 This writes data/public_manifest.json (SHA-256, row counts, columns, periods, bank counts)
 and, in data/derived/, own funds by NSA, sovereign direct exposure by NSA, and
 eba_202506_summary.json with reconciliation controls and publication_status.
-At period 202506 the derived tables cover 120 banks across 26 NSAs. Amounts are as reported
-by EBA and the unit is not asserted. EBA-derived figures are reported separately and are
-never blended with the synthetic exposures or ledger. See docs/data_sources.md for the
-locked item definitions and controls.
+At period 202506 the source population is 119 named banks plus the separate “All Other banks”
+aggregate, mapped to 25 countries plus `OT`. Amounts are EUR million, supported by the
+Eurobank individual-results PDF and matching CSV row described above. Country codes are decoded
+from the downloaded metadata workbook; EBA-derived figures are reported separately and are
+never blended with synthetic exposures or source-to-report controls. See docs/data_sources.md
+for source hashes, item definitions and controls.
 
 ## License
 

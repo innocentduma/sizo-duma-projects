@@ -1,3 +1,5 @@
 # RiskDataHub BCBS 239 has no third-party runtime dependencies.
-# It runs on the Python 3.10+ standard library only.
+# The core synthetic pipeline uses the Python 3.10+ standard library.
+# EBA country-code decoding reads the official XLSX metadata workbook.
+openpyxl==3.1.5
 # Install the project itself with:  pip install -e .

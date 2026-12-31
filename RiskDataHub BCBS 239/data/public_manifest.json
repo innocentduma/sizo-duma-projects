@@ -2,8 +2,8 @@
   "source_name": "EBA EU-wide Transparency Exercise",
   "source_url": "https://www.eba.europa.eu/risk-analysis-and-data/eu-wide-transparency-exercise",
   "classification": "PUBLIC SUPERVISORY DISCLOSURE - RAW FILES NOT STORED IN GIT",
-  "generated_at_utc": "2026-12-30T15:27:14.792932+00:00",
-  "amount_unit": "As reported by EBA; unit not asserted",
+  "generated_at_utc": "2026-12-31T01:08:19.384732+00:00",
+  "amount_unit": "EUR million",
   "files": [
     {
       "file_name": "tr_cre.csv",
@@ -34,7 +34,9 @@
         "202503",
         "202506"
       ],
-      "bank_count": 120,
+      "named_bank_count": 119,
+      "aggregate_row_count": 1,
+      "country_count": 25,
       "file_modified_at_utc": "2026-12-30T09:44:33.716514+00:00",
       "stored_in_git": false
     },
@@ -61,7 +63,9 @@
         "202412",
         "202506"
       ],
-      "bank_count": 120,
+      "named_bank_count": 119,
+      "aggregate_row_count": 1,
+      "country_count": 25,
       "file_modified_at_utc": "2026-12-30T09:48:36.866652+00:00",
       "stored_in_git": false
     },
@@ -93,8 +97,34 @@
         "202503",
         "202506"
       ],
-      "bank_count": 120,
+      "named_bank_count": 119,
+      "aggregate_row_count": 1,
+      "country_count": 25,
       "file_modified_at_utc": "2026-12-30T09:49:18.491744+00:00",
+      "stored_in_git": false
+    },
+    {
+      "file_name": "TR_Metadata.xlsx",
+      "byte_size": 2782361,
+      "sha256": "8110aea2ed614bc86cb5e00058787e8fe2b5e1ce816a5ec1f9346647668eb5df",
+      "source_url": "https://www.eba.europa.eu/assets/TE2025/Full_database/883401/TR_Metadata.xlsx",
+      "documentation": true,
+      "stored_in_git": false
+    },
+    {
+      "file_name": "SDD.xlsx",
+      "byte_size": 58751,
+      "sha256": "8b7fdf40bacb79d0bd51564c4cc157f68261a2290a209db18df9fa8eb6ee66cb",
+      "source_url": "https://www.eba.europa.eu/assets/TE2025/Full_database/883401/SDD.xlsx",
+      "documentation": true,
+      "stored_in_git": false
+    },
+    {
+      "file_name": "CSV_and_Tools_guide_Transparency_2025.pdf",
+      "byte_size": 1110181,
+      "sha256": "bee4de9c8621b941d2ea48d921ae2f0c18c2e3806798cb26aa5218d8c498393d",
+      "source_url": "https://www.eba.europa.eu/assets/TE2025/Full_database/883401/CSV_and_Tools_guide_Transparency_2025.pdf",
+      "documentation": true,
       "stored_in_git": false
     }
   ]
