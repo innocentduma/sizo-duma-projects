@@ -31,6 +31,11 @@ The generator is deterministic by seed and configurable by exposure and counterp
 injects missing LEIs, duplicated exposure IDs, invalid currencies, negative exposures and stale
 collateral dates. All identifiers and data are fictional. The generated `LEI` values begin
 `SYNTHETIC-LEI-` and are intentionally not valid LEI codes.
+Before defect injection, it writes `data/synthetic/source_control_totals.csv` with each source
+system's generated record count and EUR exposure total, plus the seed, requested exposure count
+and counterparty count. The run identity prevents a control file from another generated run from
+passing reconciliation. These are source-to-report controls, independent of loading and
+aggregation, not independent of generation.
 
 ## Demonstration rules
 
@@ -53,8 +58,18 @@ handling and data-owner sign-off. The demo threshold is illustrative.
 - **Quality score:** `100 × (1 − total rule violations / rows checked)`, rounded to two
   decimals. This simple row-level metric can fall below zero when multiple rules fail per row;
   it is a demonstration metric, not a standard. Interpret alongside rule-specific counts.
-- **Reconciliation variance:** source exposure sum less than or equal to zero? The control is
-  `grouped report sum − input sum`, expected to be 0.00 within a one-cent tolerance.
+- **Reconciliation:** each source system's rounded loaded record count and EUR total is compared
+  with its run-identified pre-defect control. The per-source amount difference is
+  `loaded total − control total`, expected within EUR 0.01 after both sides are rounded to two
+  decimal places. A missing or unexpected source system, count mismatch, stale control identity
+  or missing control file fails the overall reconciliation; source-system breaks cannot net
+  against each other.
+- **Ledger-break demonstration:** `--ledger-break` adds EUR 100,000 to the FINANCE_GL control
+  total, simulating that control disagreeing with FINANCE_GL loaded data and blocking publication.
+- **Default defects:** since controls are written before defect injection, the default
+  defect-injected run is expected to fail reconciliation as well as quality. At seed 239 and
+  5,000 exposures, its reconciliation variance is -6839792.00; use `--no-defects` for the READY
+  demonstration.
 - **Lineage coverage:** number of report fields with a documented mapping / total mapped
   report fields. The static mapping file currently reports full documentation coverage, not
   runtime catalog completeness.

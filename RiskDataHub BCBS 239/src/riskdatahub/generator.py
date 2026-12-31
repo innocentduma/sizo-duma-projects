@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import random
+from collections import defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Iterator
@@ -68,6 +69,10 @@ def generate_portfolio(
     as_of = date(2026, 9, 30)
     counterparties_path = output_dir / "counterparties.csv"
     exposures_path = output_dir / "exposures.csv"
+    control_totals_path = output_dir / "source_control_totals.csv"
+    source_control_totals: dict[str, dict[str, float | int]] = defaultdict(
+        lambda: {"record_count": 0, "amount_total_eur": 0.0}
+    )
     counterparties = [
         {
             "counterparty_id": f"SYN-CP-{index:06d}",
@@ -95,27 +100,21 @@ def generate_portfolio(
     stale_collateral = selected(exposure_count // 100)
     bad_currency = selected(exposure_count // 2000)
 
-    def exposure_rows() -> Iterator[dict]:
+    raw_exposures_path = output_dir / ".exposures_pre_defect.csv"
+
+    def raw_exposure_rows() -> Iterator[dict]:
         for index in range(exposure_count):
             cp = counterparties[rng.randrange(counterparty_count)]
             exposure = rng.randint(10_000, 5_000_000)
             collateral = rng.randint(0, exposure)
             valuation_date = as_of - timedelta(days=rng.randint(0, 180))
-            if index in bad_lei:
-                lei = ""
-            else:
-                lei = cp["lei"]
-            if index in negative_exposure:
-                exposure = -exposure
-            if index in stale_collateral:
-                valuation_date = as_of - timedelta(days=500)
-            yield {
-                "exposure_id": f"SYN-EXP-{index:08d}" if index not in duplicate_id else f"SYN-EXP-{max(0, index - 1):08d}",
+            row = {
+                "exposure_id": f"SYN-EXP-{index:08d}",
                 "counterparty_id": cp["counterparty_id"],
-                "lei": lei,
+                "lei": cp["lei"],
                 "country": cp["country"],
                 "sector": cp["sector"],
-                "currency": "XXX" if index in bad_currency else rng.choice(CURRENCIES),
+                "currency": "EUR" if index in bad_currency else rng.choice(CURRENCIES),
                 "exposure_eur": exposure,
                 "limit_eur": rng.randint(100_000, 6_000_000),
                 "pd": round(rng.uniform(0.0001, 0.20), 6),
@@ -127,6 +126,55 @@ def generate_portfolio(
                 "source_system": rng.choice(("CREDIT_CORE", "TREASURY", "FINANCE_GL")),
                 "as_of_date": as_of.isoformat(),
             }
+            source_control_totals[row["source_system"]]["record_count"] += 1
+            yield row
 
-    _write_rows(exposures_path, FIELDS, exposure_rows())
+    _write_rows(raw_exposures_path, FIELDS, raw_exposure_rows())
+    with raw_exposures_path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            source_control_totals[row["source_system"]]["amount_total_eur"] += float(
+                row["exposure_eur"]
+            )
+
+    _write_rows(
+        control_totals_path,
+        (
+            "source_system",
+            "record_count",
+            "amount_total_eur",
+            "seed",
+            "exposure_count",
+            "counterparty_count",
+        ),
+        iter(
+            {
+                "source_system": source_system,
+                **totals,
+                "seed": seed,
+                "exposure_count": exposure_count,
+                "counterparty_count": counterparty_count,
+            }
+            for source_system, totals in sorted(source_control_totals.items())
+        ),
+    )
+
+    def defect_exposure_rows() -> Iterator[dict]:
+        with raw_exposures_path.open(newline="", encoding="utf-8") as handle:
+            for index, row in enumerate(csv.DictReader(handle)):
+                if index in bad_lei:
+                    row["lei"] = ""
+                if index in duplicate_id:
+                    row["exposure_id"] = f"SYN-EXP-{max(0, index - 1):08d}"
+                if index in negative_exposure:
+                    row["exposure_eur"] = str(-int(row["exposure_eur"]))
+                if index in stale_collateral:
+                    row["collateral_valuation_date"] = (as_of - timedelta(days=500)).isoformat()
+                if index in bad_currency:
+                    row["currency"] = "XXX"
+                yield row
+
+    try:
+        _write_rows(exposures_path, FIELDS, defect_exposure_rows())
+    finally:
+        raw_exposures_path.unlink(missing_ok=True)
     return counterparties_path, exposures_path

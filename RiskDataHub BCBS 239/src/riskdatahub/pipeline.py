@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import time
 from collections import defaultdict
 from datetime import date, datetime, timezone
@@ -46,6 +47,184 @@ def _aggregate(rows: list[dict], key: str) -> list[dict]:
     ]
 
 
+def _reconcile_source_totals(
+    exposures: list[dict],
+    control_rows: list[dict],
+    *,
+    expected_identity: dict[str, int],
+    control_file_exists: bool,
+    control_file_errors: list[str],
+    tolerance_eur: float,
+    ledger_break: bool,
+    ledger_break_eur: float,
+) -> tuple[list[dict], dict]:
+    controls_by_source: dict[str, dict] = {}
+    control_structure_valid = bool(control_rows)
+    run_identity_matches = bool(control_rows)
+    control_errors = list(control_file_errors)
+    if control_file_errors:
+        control_structure_valid = False
+    for row_number, row in enumerate(control_rows, start=2):
+        source_system = row.get("source_system")
+        if not isinstance(source_system, str) or not source_system.strip():
+            control_structure_valid = False
+            control_errors.append(
+                f"row {row_number}: source_system must be a non-empty string"
+            )
+            continue
+        source_system = source_system.strip()
+        if source_system in controls_by_source:
+            control_structure_valid = False
+            control_errors.append(
+                f"row {row_number}: duplicate source_system {source_system!r}"
+            )
+            continue
+        control = {
+            "source_system": source_system,
+            "record_count": None,
+            "amount_total_eur": None,
+            "seed": None,
+            "exposure_count": None,
+            "counterparty_count": None,
+        }
+        controls_by_source[source_system] = control
+        try:
+            for identity_field, expected_value in expected_identity.items():
+                value = int(row[identity_field])
+                control[identity_field] = value
+                if value != expected_value:
+                    raise ValueError(f"{identity_field} does not match the current run")
+        except (KeyError, TypeError, ValueError) as error:
+            run_identity_matches = False
+            control_errors.append(f"row {row_number}: invalid run identity: {error}")
+        try:
+            record_count = int(row["record_count"])
+            if record_count < 0:
+                raise ValueError("must be non-negative")
+            control["record_count"] = record_count
+        except (KeyError, TypeError, ValueError) as error:
+            control_structure_valid = False
+            control_errors.append(f"row {row_number}: invalid record_count: {error}")
+        try:
+            amount_total = float(row["amount_total_eur"])
+            if not math.isfinite(amount_total):
+                raise ValueError("must be finite")
+            control["amount_total_eur"] = amount_total
+        except (KeyError, TypeError, ValueError) as error:
+            control_structure_valid = False
+            control_errors.append(f"row {row_number}: invalid amount_total_eur: {error}")
+
+    loaded_by_source: dict[str, dict[str, float | int]] = defaultdict(
+        lambda: {"record_count": 0, "amount_total_eur": 0.0}
+    )
+    for row in exposures:
+        loaded = loaded_by_source[row["source_system"]]
+        loaded["record_count"] += 1
+        loaded["amount_total_eur"] += float(row["exposure_eur"])
+
+    if ledger_break and control_file_exists:
+        finance_control = controls_by_source.get("FINANCE_GL")
+        if finance_control is None:
+            finance_control = {
+                "source_system": "FINANCE_GL",
+                "record_count": 0,
+                "amount_total_eur": 0.0,
+                **expected_identity,
+            }
+            controls_by_source["FINANCE_GL"] = finance_control
+        if finance_control["amount_total_eur"] is not None:
+            finance_control["amount_total_eur"] += ledger_break_eur
+
+    loaded_systems = set(loaded_by_source)
+    controlled_systems = set(controls_by_source)
+    missing_systems = sorted(controlled_systems - loaded_systems)
+    unexpected_systems = sorted(loaded_systems - controlled_systems)
+    source_reconciliations = []
+    for source_system in sorted(loaded_systems | controlled_systems):
+        loaded = loaded_by_source.get(
+            source_system, {"record_count": 0, "amount_total_eur": 0.0}
+        )
+        control = controls_by_source.get(source_system)
+        loaded_count = int(loaded["record_count"])
+        loaded_amount = round(float(loaded["amount_total_eur"]), 2)
+        control_count = (
+            control["record_count"]
+            if control is not None and control["record_count"] is not None
+            else None
+        )
+        control_amount = (
+            round(control["amount_total_eur"], 2)
+            if control is not None and control["amount_total_eur"] is not None
+            else None
+        )
+        amount_variance = (
+            round(loaded_amount - control_amount, 2) if control_amount is not None else None
+        )
+        count_matches = control_count == loaded_count
+        amount_matches = (
+            amount_variance is not None and abs(amount_variance) <= tolerance_eur
+        )
+        source_reconciliations.append(
+            {
+                "source_system": source_system,
+                "control_record_count": control_count,
+                "loaded_record_count": loaded_count,
+                "control_total_eur": control_amount,
+                "loaded_total_eur": loaded_amount,
+                "amount_variance_eur": amount_variance,
+                "record_count_matches": count_matches,
+                "status": (
+                    "PASS"
+                    if control_file_exists
+                    and run_identity_matches
+                    and control_structure_valid
+                    and count_matches
+                    and amount_matches
+                    else "FAIL"
+                ),
+            }
+        )
+    passed = (
+        control_file_exists
+        and run_identity_matches
+        and control_structure_valid
+        and not missing_systems
+        and not unexpected_systems
+        and all(item["status"] == "PASS" for item in source_reconciliations)
+    )
+    return source_reconciliations, {
+        "control_file_status": "PRESENT" if control_file_exists else "MISSING",
+        "run_identity_status": "PASS" if run_identity_matches else "FAIL",
+        "missing_source_systems": missing_systems,
+        "unexpected_source_systems": unexpected_systems,
+        "control_errors": control_errors,
+        "source_reconciliations": source_reconciliations,
+        "status": "PASS" if passed else "FAIL",
+    }
+
+
+def _read_control_csv(path: Path) -> tuple[list[dict], list[str]]:
+    required_columns = {
+        "source_system",
+        "record_count",
+        "amount_total_eur",
+        "seed",
+        "exposure_count",
+        "counterparty_count",
+    }
+    with path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None:
+            return [], ["control file has no CSV header"]
+        missing_columns = sorted(required_columns - set(reader.fieldnames))
+        errors = (
+            [f"control file is missing required columns: {', '.join(missing_columns)}"]
+            if missing_columns
+            else []
+        )
+        return list(reader), errors
+
+
 def _lineage_coverage(project_root: Path) -> float:
     mappings = read_csv(project_root / "docs" / "lineage" / "field_mappings.csv")
     if not mappings:
@@ -74,6 +253,11 @@ def run_pipeline(
         data_dir, exposure_count, counterparty_count, seed, inject_defects
     )
     exposures = read_csv(exposure_path)
+    control_path = data_dir / "source_control_totals.csv"
+    control_file_exists = control_path.is_file()
+    control_rows, control_file_errors = (
+        _read_control_csv(control_path) if control_file_exists else ([], [])
+    )
     quality_issues, quality_summary = evaluate_rows(
         exposures,
         AS_OF_DATE,
@@ -104,9 +288,25 @@ def run_pipeline(
     )
 
     total_source = sum(float(row["exposure_eur"]) for row in exposures)
-    # Independent ledger control total: derived from the source ledger,
-    # never from report rows. --ledger-break shifts it to prove the gate.
-    control_total = total_source + (ledger_break_eur if ledger_break else 0.0)
+    source_reconciliations, source_reconciliation = _reconcile_source_totals(
+        exposures,
+        control_rows,
+        expected_identity={
+            "seed": seed,
+            "exposure_count": exposure_count,
+            "counterparty_count": counterparty_count,
+        },
+        control_file_exists=control_file_exists,
+        control_file_errors=control_file_errors,
+        tolerance_eur=quality_config["reconciliation_tolerance_eur"],
+        ledger_break=ledger_break,
+        ledger_break_eur=ledger_break_eur,
+    )
+    control_total = sum(
+        item["control_total_eur"]
+        for item in source_reconciliations
+        if item["control_total_eur"] is not None
+    )
     counterparty_rows = _aggregate(exposures, "counterparty_id")
     country_rows = _aggregate(exposures, "country")
     sector_rows = _aggregate(exposures, "sector")
@@ -120,9 +320,20 @@ def run_pipeline(
         "ledger_break_eur": ledger_break_eur if ledger_break else 0.0,
         "report_total_eur": round(report_total, 2),
         "variance_eur": variance,
-        "status": "PASS" if abs(variance) < quality_config["reconciliation_tolerance_eur"] else "FAIL",
+        "status": (
+            "PASS"
+            if source_reconciliation["status"] == "PASS"
+            and abs(variance) <= quality_config["reconciliation_tolerance_eur"]
+            else "FAIL"
+        ),
         "records_in": len(exposures),
         "records_out": sum(row["records"] for row in counterparty_rows),
+        "control_file_status": source_reconciliation["control_file_status"],
+        "run_identity_status": source_reconciliation["run_identity_status"],
+        "missing_source_systems": source_reconciliation["missing_source_systems"],
+        "unexpected_source_systems": source_reconciliation["unexpected_source_systems"],
+        "control_errors": source_reconciliation["control_errors"],
+        "source_reconciliations": source_reconciliations,
     }
 
     write_csv(output_dir / "counterparty_exposure.csv", counterparty_rows)
