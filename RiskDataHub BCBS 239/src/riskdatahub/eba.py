@@ -5,6 +5,10 @@ Source-backed definitions for the EBA Transparency Exercise, period 202506:
 - Own funds: tr_oth.csv Item 2520101, all dimension codes 0, one row per bank.
 - Sovereign direct exposure: tr_sov.csv Item 2520810, Maturity 8 only
   (proven total bucket), summed across country codes per bank, then by NSA.
+- Credit exposure: tr_cre.csv Items 2520501 (Original Exposure), 2520521
+  (Exposure value), Portfolio 1 only, and 2520531 (Risk exposure amount),
+  Portfolio 1 (STA) and 2 (IRB); all other dimension codes 0, one row
+  per bank per item/portfolio, summed by NSA.
 - Amounts are EUR million, supported by the TE2025 CSV and template documentation.
   The Eurobank individual-results capital PDF reports OWN FUNDS 202506 as
   10,132 mln EUR; the same bank, item and period in tr_oth.csv is
@@ -30,6 +34,12 @@ EBA_FILES = ("tr_cre.csv", "tr_sov.csv", "tr_oth.csv")
 OWN_FUNDS_ITEM = "2520101"
 SOVEREIGN_ITEM = "2520810"
 SOVEREIGN_TOTAL_MATURITY = "8"
+CREDIT_ITEMS = {
+    "2520501": ("original_exposure_eur_million", {"1"}),
+    "2520521": ("exposure_value_eur_million", {"1"}),
+    "2520531": ("risk_exposure_amount_eur_million", {"1", "2"}),
+}
+CREDIT_PORTFOLIO_LABELS = {"1": "STA", "2": "IRB"}
 SOURCE_NAME = "EBA EU-wide Transparency Exercise"
 SOURCE_URL = "https://www.eba.europa.eu/risk-analysis-and-data/eu-wide-transparency-exercise"
 DOWNLOAD_BASE_URL = "https://www.eba.europa.eu/assets/TE2025/Full_database/883401"
@@ -65,6 +75,9 @@ COUNTRY_METADATA_SHEET = "Country"
 REQUIRED_COLUMNS = {
     "tr_oth.csv": {"LEI_Code", "NSA", "Period", "Item", "Label", "Amount"},
     "tr_sov.csv": {"LEI_Code", "NSA", "Period", "Item", "Label", "Country", "Maturity", "Amount"},
+    "tr_cre.csv": {"LEI_Code", "NSA", "Period", "Item", "Label", "Portfolio",
+                   "Country", "Country_rank", "Exposure", "Status",
+                   "Perf_Status", "NACE_codes", "Amount"},
 }
 
 def _clean(row: dict) -> dict:
@@ -306,6 +319,67 @@ def sovereign_by_nsa(
     )
     return table, control
 
+
+def credit_by_nsa(public_dir: Path, period: str) -> tuple[list[dict], dict]:
+    per_bank: dict[tuple[str, str], float] = {}
+    bank_nsa: dict[str, str] = {}
+    seen: set[tuple[str, str, str]] = set()
+    for row in _rows(public_dir / "tr_cre.csv"):
+        if row["Period"] != period or row["Item"] not in CREDIT_ITEMS:
+            continue
+        field, portfolios = CREDIT_ITEMS[row["Item"]]
+        if row["Portfolio"] not in portfolios:
+            continue
+        dims = [row[c] for c in ("Country", "Country_rank", "Exposure", "Status", "Perf_Status", "NACE_codes")]
+        if any(d != "0" for d in dims):
+            raise ValueError(f"Unexpected credit dimension codes for Item {row['Item']} bank {row['LEI_Code']}: {dims}")
+        key = (row["LEI_Code"], row["Item"], row["Portfolio"])
+        if key in seen:
+            raise ValueError(f"Duplicate credit row {key} in period {period}")
+        seen.add(key)
+        lei = row["LEI_Code"]
+        if lei in bank_nsa and bank_nsa[lei] != row["NSA"]:
+            raise ValueError(f"Inconsistent NSA for bank {lei}")
+        bank_nsa[lei] = row["NSA"]
+        if row["Item"] == "2520531":
+            measure = "risk_exposure_amount_" + CREDIT_PORTFOLIO_LABELS[row["Portfolio"]].lower() + "_eur_million"
+        else:
+            measure = field
+        per_bank[(lei, measure)] = _amount(row)
+    if not per_bank:
+        raise ValueError(f"No credit rows (Items {sorted(CREDIT_ITEMS)}) for period {period}")
+    measures = ["original_exposure_eur_million", "exposure_value_eur_million", "risk_exposure_amount_sta_eur_million", "risk_exposure_amount_irb_eur_million"]
+    banks = set(bank_nsa)
+    missing = [(lei, m) for lei in sorted(banks) for m in measures if (lei, m) not in per_bank]
+    if missing:
+        raise ValueError(f"Missing credit measures for banks: {missing[:10]}")
+    totals: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    counts: dict[str, int] = defaultdict(int)
+    for lei in banks:
+        counts[bank_nsa[lei]] += 1
+    for (lei, measure), amount in per_bank.items():
+        totals[bank_nsa[lei]][measure] += amount
+    table = []
+    for nsa in sorted(totals):
+        row_out = {"nsa": nsa, "nsa_label": _nsa_label(nsa), "named_bank_count": counts[nsa] if nsa != AGGREGATE_NSA else 0, "aggregate_row_count": counts[nsa] if nsa == AGGREGATE_NSA else 0}
+        for m in measures:
+            row_out[m] = round(totals[nsa][m], 4)
+        row_out["risk_exposure_amount_eur_million"] = round(totals[nsa]["risk_exposure_amount_sta_eur_million"] + totals[nsa]["risk_exposure_amount_irb_eur_million"], 4)
+        table.append(row_out)
+    measure_controls = {}
+    for m in measures + ["risk_exposure_amount_eur_million"]:
+        if m == "risk_exposure_amount_eur_million":
+            source = round(sum(v for (lei, mm), v in per_bank.items() if mm.startswith("risk_exposure_amount_")), 4)
+        else:
+            source = round(sum(v for (lei, mm), v in per_bank.items() if mm == m), 4)
+        report = round(sum(r[m] for r in table), 4)
+        measure_controls[m] = {"source_total_eur_million": source, "report_total_eur_million": report, "variance_eur_million": round(report - source, 4)}
+    population = {lei: sum(v for (l, m), v in per_bank.items() if l == lei) for lei in banks}
+    first = measure_controls["original_exposure_eur_million"]
+    control = {"control_id": "REC-EBA-CRE-001", "source_file": "tr_cre.csv", "items": sorted(CREDIT_ITEMS), "period": period, "portfolio_labels": CREDIT_PORTFOLIO_LABELS, **_counts_by_population(population, bank_nsa), "measures": measure_controls, "source_total_eur_million": first["source_total_eur_million"], "report_total_eur_million": first["report_total_eur_million"], "variance_eur_million": first["variance_eur_million"]}
+    control["status"] = "PASS" if all(abs(c["variance_eur_million"]) <= TOLERANCE for c in measure_controls.values()) else "FAIL"
+    return table, control
+
 def build_manifest(public_dir: Path) -> dict:
     files = []
     for name in EBA_FILES:
@@ -425,12 +499,15 @@ def run_eba_enrichment(
 
     own_table, own_control = own_funds_by_nsa(public_dir, period)
     sov_table, sov_control = sovereign_by_nsa(public_dir, period, country_metadata)
+    cre_table, cre_control = credit_by_nsa(public_dir, period)
     _write_csv(output_dir / f"own_funds_by_nsa_{period}.csv", own_table)
     _write_csv(output_dir / f"sovereign_by_nsa_{period}.csv", sov_table)
+    _write_csv(output_dir / f"credit_by_nsa_{period}.csv", cre_table)
 
     publication_status = (
         "READY"
         if own_control["status"] == "PASS" and sov_control["status"] == "PASS"
+        and cre_control["status"] == "PASS"
         else "BLOCKED"
     )
     summary = {
@@ -456,8 +533,9 @@ def run_eba_enrichment(
         "derived_tables": [
             str(output_dir / f"own_funds_by_nsa_{period}.csv"),
             str(output_dir / f"sovereign_by_nsa_{period}.csv"),
+            str(output_dir / f"credit_by_nsa_{period}.csv"),
         ],
-        "reconciliation": [own_control, sov_control],
+        "reconciliation": [own_control, sov_control, cre_control],
         "publication_status": publication_status,
     }
     output_dir.mkdir(parents=True, exist_ok=True)

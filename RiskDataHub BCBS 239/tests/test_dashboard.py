@@ -46,7 +46,7 @@ class DashboardTest(unittest.TestCase):
             self.assertAlmostEqual(self.d[key + "_exposure"].exposure_eur.sum(), self.d["run_summary"]["gross_exposure_eur"], 1)
         checks = self.d["eba_202506_summary"]["reconciliation"]
         self.assertEqual({x["status"] for x in checks}, {"PASS"})
-        self.assertEqual({float(x["variance_eur_million"]) for x in checks}, {0.0})
+        self.assertTrue(all(abs(float(x["variance_eur_million"])) <= 0.01 for x in checks))
         self.assertIn(119, [int(x["named_bank_count"]) for x in checks])
 
     def test_counterparty_filters(self):

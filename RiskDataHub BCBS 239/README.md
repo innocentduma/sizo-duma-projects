@@ -89,8 +89,11 @@ file hashes and byte sizes are recorded in `data/public_manifest.json`.
 Raw downloads remain ignored by Git. Expected period 202506 results are
 119 named banks plus one separately reported â€œAll Other banksâ€ aggregate,
 and 25 countries plus the `OT` aggregate. Own funds total 2057348.18 EUR
-million; sovereign direct exposure total 4014760.6529 EUR million. Both
-reconciliation controls pass with variance 0.0, 2311 bank-country cells
+million; sovereign direct exposure total 4014760.6529 EUR million; credit
+original exposure total 13231600.2369, exposure value total 11567577.8529,
+and risk exposure amount total 7875493.6455 EUR million (STA 3891192.4462,
+IRB 3984301.1993). All three reconciliation controls pass (credit variance
+-0.0001 from NSA rounding, within 0.01 tolerance), 2311 bank-country cells
 checked and zero maturity breaks. Country codes are decoded from the
 official `TR_Metadata.xlsx` Country sheet; any undecoded code blocks
 publication.
@@ -257,7 +260,7 @@ the current licence, terms, API conditions, publication date and data dictionary
 
 ## Real-world EBA enrichment
 
-Alongside the synthetic demonstration, the project derives two real-world tables from the
+Alongside the synthetic demonstration, the project derives three real-world tables from the
 EBA EU-wide Transparency Exercise. Fetch tr_cre.csv, tr_sov.csv and tr_oth.csv into
 data/public/ (ignored by Git, about 229 MB in total), with SHA-256 verification against data/public_manifest.json, then run:
 
@@ -265,7 +268,9 @@ data/public/ (ignored by Git, about 229 MB in total), with SHA-256 verification 
     riskdatahub eba --period 202506
 
 This writes data/public_manifest.json (SHA-256, row counts, columns, periods, bank counts)
-and, in data/derived/, own funds by NSA, sovereign direct exposure by NSA, and
+and, in data/derived/, own funds by NSA, sovereign direct exposure by NSA,
+credit exposure by NSA (original exposure, exposure value, and risk exposure
+amount split STA/IRB), and
 eba_202506_summary.json with reconciliation controls and publication_status.
 At period 202506 the source population is 119 named banks plus the separate â€œAll Other banksâ€
 aggregate, mapped to 25 countries plus `OT`. Amounts are EUR million, supported by the

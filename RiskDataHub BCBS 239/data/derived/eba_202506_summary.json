@@ -17,7 +17,8 @@
   "manifest": "data\\public_manifest.json",
   "derived_tables": [
     "data\\derived\\own_funds_by_nsa_202506.csv",
-    "data\\derived\\sovereign_by_nsa_202506.csv"
+    "data\\derived\\sovereign_by_nsa_202506.csv",
+    "data\\derived\\credit_by_nsa_202506.csv"
   ],
   "reconciliation": [
     {
@@ -278,6 +279,56 @@
         ],
         "undecoded": []
       },
+      "status": "PASS"
+    },
+    {
+      "control_id": "REC-EBA-CRE-001",
+      "source_file": "tr_cre.csv",
+      "items": [
+        "2520501",
+        "2520521",
+        "2520531"
+      ],
+      "period": "202506",
+      "portfolio_labels": {
+        "1": "STA",
+        "2": "IRB"
+      },
+      "named_bank_count": 119,
+      "aggregate_row_count": 1,
+      "aggregate_label": "All Other banks",
+      "country_count": 25,
+      "aggregate_nsa_count": 1,
+      "measures": {
+        "original_exposure_eur_million": {
+          "source_total_eur_million": 13231600.2369,
+          "report_total_eur_million": 13231600.2368,
+          "variance_eur_million": -0.0001
+        },
+        "exposure_value_eur_million": {
+          "source_total_eur_million": 11567577.8529,
+          "report_total_eur_million": 11567577.8529,
+          "variance_eur_million": 0.0
+        },
+        "risk_exposure_amount_sta_eur_million": {
+          "source_total_eur_million": 3891192.4462,
+          "report_total_eur_million": 3891192.446,
+          "variance_eur_million": -0.0002
+        },
+        "risk_exposure_amount_irb_eur_million": {
+          "source_total_eur_million": 3984301.1993,
+          "report_total_eur_million": 3984301.1994,
+          "variance_eur_million": 0.0001
+        },
+        "risk_exposure_amount_eur_million": {
+          "source_total_eur_million": 7875493.6455,
+          "report_total_eur_million": 7875493.6454,
+          "variance_eur_million": -0.0001
+        }
+      },
+      "source_total_eur_million": 13231600.2369,
+      "report_total_eur_million": 13231600.2368,
+      "variance_eur_million": -0.0001,
       "status": "PASS"
     }
   ],

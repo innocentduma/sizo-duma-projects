@@ -10,7 +10,7 @@ EBA = "PYTHONPATH=src python -m riskdatahub.cli eba --period 202506"
 SYN = ["run_summary.json", "reconciliation.json", "source_to_report_certificate.json", "counterparty_exposure.csv",
        "top_counterparties.csv", "country_exposure.csv", "sector_exposure.csv", "collateral_coverage.csv",
        "quality_issues.csv", "remediation_register.csv"]
-REAL = ["eba_202506_summary.json", "own_funds_by_nsa_202506.csv", "sovereign_by_nsa_202506.csv"]
+REAL = ["eba_202506_summary.json", "own_funds_by_nsa_202506.csv", "sovereign_by_nsa_202506.csv", "credit_by_nsa_202506.csv"]
 PAGES = ["Overview", "Risk exposure", "Data quality", "Reconciliation", "Collateral", "Governance", "EBA real data"]
 BLUE, ORANGE = "#0072B2", "#E69F00"
 
@@ -119,7 +119,8 @@ def issues(d, severity, click=None):
 def nsa(d, chosen):
     parts = []
     for key, col, title in [("own_funds_by_nsa_202506", "own_funds_eur_million", "Own funds, item 2520101"),
-                            ("sovereign_by_nsa_202506", "sovereign_direct_exposure_eur_million", "Sovereign exposure, item 2520810, maturity 8")]:
+                            ("sovereign_by_nsa_202506", "sovereign_direct_exposure_eur_million", "Sovereign exposure, item 2520810, maturity 8"),
+                            ("credit_by_nsa_202506", "risk_exposure_amount_eur_million", "Credit risk exposure amount, item 2520531, STA + IRB")]:
         df = d[key].copy()
         df["share_of_total_pct"] = (100 * df[col] / df[col].sum()).round(2)
         df = subset(df, "nsa", chosen).sort_values(col, ascending=False)
@@ -134,13 +135,17 @@ def nsa(d, chosen):
 def scope_points(d):
     e = d["eba_202506_summary"]
     checks = {c["control_id"]: c for c in e["reconciliation"]}
-    own, sov = checks["REC-EBA-OWN-001"], checks["REC-EBA-SOV-001"]
+    own, sov, cre = checks["REC-EBA-OWN-001"], checks["REC-EBA-SOV-001"], checks["REC-EBA-CRE-001"]
     total = lambda c: f"{c['report_total_eur_million']} {e['amount_unit']}"
     return [f"Reference date {e['period']}. Unit: {e['amount_unit']}, source-backed.",
         f"Population: {own['named_bank_count']} named banks plus {'one' if own['aggregate_row_count'] == 1 else own['aggregate_row_count']} \"{own['aggregate_label']}\" aggregate, "
         f"{own['country_count']} countries plus OT. The aggregate is included in totals and cannot be split into banks.",
         f"Own funds: item {own['item']}, total {total(own)}.",
         f"Sovereign direct exposure: item {sov['item']}, total {total(sov)}. The maturity {sov['maturity_total_code']} filter applies only to sovereign exposure.",
+        f"Credit exposure: original exposure item 2520501 total {cre['measures']['original_exposure_eur_million']['report_total_eur_million']} {e['amount_unit']}; "
+        f"exposure value item 2520521 total {cre['measures']['exposure_value_eur_million']['report_total_eur_million']} {e['amount_unit']}; "
+        f"risk exposure amount item 2520531 total {cre['measures']['risk_exposure_amount_eur_million']['report_total_eur_million']} {e['amount_unit']} "
+        f"(STA {cre['measures']['risk_exposure_amount_sta_eur_million']['report_total_eur_million']}, IRB {cre['measures']['risk_exposure_amount_irb_eur_million']['report_total_eur_million']}).",
         f"A passing control shows only that each report total equals the sum of its selected source rows, checked separately for items {own['item']} "
         f"and {sov['item']} (maturity {sov['maturity_total_code']}). It does not show that the source data is complete or correctly reported.",
         "Totals are grouped by supervisory authority. They are not national banking-system totals.",

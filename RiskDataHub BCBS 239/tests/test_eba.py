@@ -15,6 +15,7 @@ from openpyxl import Workbook
 
 from riskdatahub.eba import (
     DOCUMENTATION_FILES,
+    credit_by_nsa,
     fetch_eba_files,
     load_country_metadata,
     own_funds_by_nsa,
@@ -59,6 +60,13 @@ def sov_row(lei: str, nsa: str, country: str, maturity: str, amount: float) -> d
             "Label": "Direct exposures", "Country": country, "Maturity": maturity,
             "Amount": amount, "Sheet": "Sovereign"}
 
+def cre_row(lei, nsa, item, portfolio, amount):
+    sheets = {'1': 'Credit Risk_STA_a', '2': 'Credit Risk_IRB_a'}
+    return {'LEI_Code': lei, 'NSA': nsa, 'Period': '202506', 'Item': item, 'Label': 'Credit', 'Portfolio': portfolio, 'Amount': amount, 'Sheet': sheets[portfolio]}
+
+def cre_rows(lei, nsa, original, value, sta, irb):
+    return [cre_row(lei, nsa, '2520501', '1', original), cre_row(lei, nsa, '2520521', '1', value), cre_row(lei, nsa, '2520531', '1', sta), cre_row(lei, nsa, '2520531', '2', irb)]
+
 class EbaEnrichmentTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -95,10 +103,37 @@ class EbaEnrichmentTests(unittest.TestCase):
             sov_row("LEI3", "DE", "10", "8", 400.0),
         ])
         write(self.public / "tr_cre.csv", CRE_COLUMNS, [
+            *cre_rows("LEI1", "IE", 1000.0, 900.0, 300.0, 200.0),
+            *cre_rows("LEI2", "IE", 500.0, 450.0, 100.0, 50.0),
+            *cre_rows("LEI3", "DE", 2000.0, 1800.0, 700.0, 600.0),
             {"LEI_Code": "LEI1", "NSA": "IE", "Period": "202506", "Item": "2520522",
              "Label": "Exposure value", "Amount": 1.0, "Sheet": "Credit Risk_STA_a"},
         ])
 
+    def test_credit_aggregates_by_nsa_with_sta_irb_split(self) -> None:
+        table, control = credit_by_nsa(self.public, '202506')
+        by_nsa = {r['nsa']: r for r in table}
+        self.assertEqual(by_nsa['IE']['original_exposure_eur_million'], 1500.0)
+        self.assertEqual(by_nsa['IE']['exposure_value_eur_million'], 1350.0)
+        self.assertEqual(by_nsa['IE']['risk_exposure_amount_sta_eur_million'], 400.0)
+        self.assertEqual(by_nsa['IE']['risk_exposure_amount_irb_eur_million'], 250.0)
+        self.assertEqual(by_nsa['IE']['risk_exposure_amount_eur_million'], 650.0)
+        self.assertEqual(by_nsa['DE']['risk_exposure_amount_eur_million'], 1300.0)
+        self.assertEqual(control['control_id'], 'REC-EBA-CRE-001')
+        self.assertEqual(control['status'], 'PASS')
+        self.assertEqual(control['named_bank_count'], 3)
+        self.assertEqual(control['measures']['original_exposure_eur_million']['source_total_eur_million'], 3500.0)
+
+    def test_credit_missing_measure_raises(self) -> None:
+        write(self.public / 'tr_cre.csv', CRE_COLUMNS, cre_rows('LEI1', 'IE', 1.0, 1.0, 1.0, 1.0)[:3])
+        with self.assertRaisesRegex(ValueError, 'Missing credit measures'):
+            credit_by_nsa(self.public, '202506')
+
+    def test_credit_duplicate_row_raises(self) -> None:
+        rows = cre_rows('LEI1', 'IE', 1.0, 1.0, 1.0, 1.0)
+        write(self.public / 'tr_cre.csv', CRE_COLUMNS, rows + rows[:1])
+        with self.assertRaisesRegex(ValueError, 'Duplicate credit row'):
+            credit_by_nsa(self.public, '202506')
     def tearDown(self) -> None:
         self.documentation_patcher.stop()
         self.tmp.cleanup()
@@ -270,6 +305,9 @@ class EbaEnrichmentTests(unittest.TestCase):
         run_eba_enrichment(self.public, derived, manifest_path, "202506")
         self.assertEqual(manifest_path.read_bytes(), first)
         write(self.public / "tr_cre.csv", CRE_COLUMNS, [
+            *cre_rows("LEI1", "IE", 1000.0, 900.0, 300.0, 200.0),
+            *cre_rows("LEI2", "IE", 500.0, 450.0, 100.0, 50.0),
+            *cre_rows("LEI3", "DE", 2000.0, 1800.0, 700.0, 600.0),
             {"LEI_Code": "LEI1", "NSA": "IE", "Period": "202506", "Item": "2520522",
              "Label": "Exposure value", "Amount": 2.0, "Sheet": "Credit Risk_STA_a"},
         ])
