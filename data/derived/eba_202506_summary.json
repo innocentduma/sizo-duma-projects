@@ -3,7 +3,17 @@
   "dataset": "EBA EU-wide Transparency Exercise",
   "data_classification": "PUBLIC SUPERVISORY DISCLOSURE - REPORTED SEPARATELY FROM SYNTHETIC DATA",
   "period": "202506",
-  "amount_unit": "As reported by EBA; unit not asserted",
+  "amount_unit": "EUR million",
+  "evidence": {
+    "source": "https://eba.europa.eu/assets/TE2025/Banks_individuals_results/883401/GR_JEUVK5RWVJEN8W0C9M24_TR_2025.pdf",
+    "lei": "JEUVK5RWVJEN8W0C9M24",
+    "period": "202506",
+    "item": "2520101",
+    "individual_results_pdf_header": "(mln EUR, %)",
+    "individual_results_pdf_own_funds_eur_million": 10132,
+    "tr_oth_csv_amount_eur_million": 10132.42478735,
+    "interpretation": "The rounded individual-results PDF and unrounded CSV value confirm that tr_oth Amount is in EUR million."
+  },
   "manifest": "data\\public_manifest.json",
   "derived_tables": [
     "data\\derived\\own_funds_by_nsa_202506.csv",
@@ -15,11 +25,14 @@
       "source_file": "tr_oth.csv",
       "item": "2520101",
       "period": "202506",
-      "bank_count": 120,
-      "nsa_count": 26,
-      "source_total_amount_as_reported": 2057348.18,
-      "report_total_amount_as_reported": 2057348.18,
-      "variance_amount_as_reported": 0.0,
+      "named_bank_count": 119,
+      "aggregate_row_count": 1,
+      "aggregate_label": "All Other banks",
+      "country_count": 25,
+      "aggregate_nsa_count": 1,
+      "source_total_eur_million": 2057348.18,
+      "report_total_eur_million": 2057348.18,
+      "variance_eur_million": 0.0,
       "status": "PASS"
     },
     {
@@ -28,13 +41,243 @@
       "item": "2520810",
       "period": "202506",
       "maturity_total_code": "8",
-      "bank_count": 120,
-      "nsa_count": 26,
+      "named_bank_count": 119,
+      "aggregate_row_count": 1,
+      "aggregate_label": "All Other banks",
+      "country_count": 25,
+      "aggregate_nsa_count": 1,
       "bank_country_cells_checked": 2311,
       "maturity_reconciliation_breaks": [],
-      "source_total_amount_as_reported": 4014760.6529,
-      "report_total_amount_as_reported": 4014760.6529,
-      "variance_amount_as_reported": 0.0,
+      "source_total_eur_million": 4014760.6529,
+      "report_total_eur_million": 4014760.6529,
+      "variance_eur_million": 0.0,
+      "country_code_decoding": {
+        "decoded_count": 44,
+        "undecoded_count": 0,
+        "decoded": [
+          {
+            "code": "1",
+            "label": "Austria",
+            "iso_code": "AT"
+          },
+          {
+            "code": "10",
+            "label": "Germany",
+            "iso_code": "DE"
+          },
+          {
+            "code": "11",
+            "label": "Greece",
+            "iso_code": "GR"
+          },
+          {
+            "code": "12",
+            "label": "Hungary",
+            "iso_code": "HU"
+          },
+          {
+            "code": "13",
+            "label": "Iceland",
+            "iso_code": "IS"
+          },
+          {
+            "code": "14",
+            "label": "Ireland",
+            "iso_code": "IE"
+          },
+          {
+            "code": "15",
+            "label": "Italy",
+            "iso_code": "IT"
+          },
+          {
+            "code": "16",
+            "label": "Latvia",
+            "iso_code": "LV"
+          },
+          {
+            "code": "17",
+            "label": "Liechtenstein",
+            "iso_code": "LI"
+          },
+          {
+            "code": "18",
+            "label": "Lithuania",
+            "iso_code": "LT"
+          },
+          {
+            "code": "19",
+            "label": "Luxembourg",
+            "iso_code": "LU"
+          },
+          {
+            "code": "2",
+            "label": "Belgium",
+            "iso_code": "BE"
+          },
+          {
+            "code": "20",
+            "label": "Malta",
+            "iso_code": "MT"
+          },
+          {
+            "code": "21",
+            "label": "Netherlands",
+            "iso_code": "NL"
+          },
+          {
+            "code": "22",
+            "label": "Norway",
+            "iso_code": "NO"
+          },
+          {
+            "code": "23",
+            "label": "Poland",
+            "iso_code": "PL"
+          },
+          {
+            "code": "24",
+            "label": "Portugal",
+            "iso_code": "PT"
+          },
+          {
+            "code": "244",
+            "label": "Other",
+            "iso_code": "O1"
+          },
+          {
+            "code": "245",
+            "label": "Other Central and eastern Europe countries non EEA",
+            "iso_code": "O2"
+          },
+          {
+            "code": "246",
+            "label": "Middle East",
+            "iso_code": "O3"
+          },
+          {
+            "code": "247",
+            "label": "Latin America and the Caribbean",
+            "iso_code": "O4"
+          },
+          {
+            "code": "248",
+            "label": "Africa",
+            "iso_code": "O5"
+          },
+          {
+            "code": "249",
+            "label": "Other advanced economies non EEA",
+            "iso_code": "O6"
+          },
+          {
+            "code": "25",
+            "label": "Romania",
+            "iso_code": "RO"
+          },
+          {
+            "code": "26",
+            "label": "Slovakia",
+            "iso_code": "SK"
+          },
+          {
+            "code": "27",
+            "label": "Slovenia",
+            "iso_code": "SI"
+          },
+          {
+            "code": "28",
+            "label": "Spain",
+            "iso_code": "ES"
+          },
+          {
+            "code": "29",
+            "label": "Sweden",
+            "iso_code": "SE"
+          },
+          {
+            "code": "3",
+            "label": "Bulgaria",
+            "iso_code": "BG"
+          },
+          {
+            "code": "30",
+            "label": "United Kingdom",
+            "iso_code": "GB"
+          },
+          {
+            "code": "33",
+            "label": "China",
+            "iso_code": "CN"
+          },
+          {
+            "code": "34",
+            "label": "Croatia",
+            "iso_code": "HR"
+          },
+          {
+            "code": "35",
+            "label": "Hong Kong",
+            "iso_code": "HK"
+          },
+          {
+            "code": "37",
+            "label": "Japan",
+            "iso_code": "JP"
+          },
+          {
+            "code": "4",
+            "label": "Cyprus",
+            "iso_code": "CY"
+          },
+          {
+            "code": "41",
+            "label": "Switzerland",
+            "iso_code": "CH"
+          },
+          {
+            "code": "43",
+            "label": "United States",
+            "iso_code": "US"
+          },
+          {
+            "code": "5",
+            "label": "Czech Republic",
+            "iso_code": "CZ"
+          },
+          {
+            "code": "6",
+            "label": "Denmark",
+            "iso_code": "DK"
+          },
+          {
+            "code": "61",
+            "label": "Australia",
+            "iso_code": "AU"
+          },
+          {
+            "code": "7",
+            "label": "Estonia",
+            "iso_code": "EE"
+          },
+          {
+            "code": "8",
+            "label": "Finland",
+            "iso_code": "FI"
+          },
+          {
+            "code": "82",
+            "label": "Canada",
+            "iso_code": "CA"
+          },
+          {
+            "code": "9",
+            "label": "France",
+            "iso_code": "FR"
+          }
+        ],
+        "undecoded": []
+      },
       "status": "PASS"
     }
   ],

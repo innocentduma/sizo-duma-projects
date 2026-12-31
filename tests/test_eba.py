@@ -3,11 +3,24 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from riskdatahub.eba import own_funds_by_nsa, run_eba_enrichment, sovereign_by_nsa
+from openpyxl import Workbook
+
+from riskdatahub.eba import (
+    DOCUMENTATION_FILES,
+    fetch_eba_files,
+    load_country_metadata,
+    own_funds_by_nsa,
+    run_eba_enrichment,
+    sovereign_by_nsa,
+)
 
 OTH_COLUMNS = ["LEI_Code", "NSA", "Period", "Item", "Label", "ASSETS_FV",
                "ASSETS_Stages", "Exposure", "Financial_instruments", "Amount",
@@ -25,6 +38,18 @@ def write(path: Path, columns: list[str], rows: list[dict]) -> None:
         for row in rows:
             writer.writerow({c: row.get(c, "0") for c in columns})
 
+
+def write_country_metadata(path: Path, rows: list[tuple[object, str, str]]) -> None:
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "Country"
+    worksheet.append(["Country", "Label", "ISO_code"])
+    for row in rows:
+        worksheet.append(row)
+    workbook.save(path)
+    workbook.close()
+
+
 def oth_row(lei: str, nsa: str, amount: float, period: str = "202506") -> dict:
     return {"LEI_Code": lei, "NSA": nsa, "Period": period, "Item": "2520101",
             "Label": "OWN FUNDS", "Amount": amount, "Sheet": "Capital"}
@@ -39,6 +64,21 @@ class EbaEnrichmentTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.public = Path(self.tmp.name) / "public"
         self.public.mkdir()
+        write_country_metadata(
+            self.public / "TR_Metadata.xlsx",
+            [(0, "Total / No breakdown", "00"), (10, "Germany", "DE"), (9, "Ireland", "IE")],
+        )
+        fixture_metadata = dict(DOCUMENTATION_FILES)
+        fixture_metadata["TR_Metadata.xlsx"] = {
+            "byte_size": (self.public / "TR_Metadata.xlsx").stat().st_size,
+            "sha256": hashlib.sha256(
+                (self.public / "TR_Metadata.xlsx").read_bytes()
+            ).hexdigest(),
+        }
+        self.documentation_patcher = patch(
+            "riskdatahub.eba.DOCUMENTATION_FILES", fixture_metadata
+        )
+        self.documentation_patcher.start()
         write(self.public / "tr_oth.csv", OTH_COLUMNS, [
             oth_row("LEI1", "IE", 100.0),
             oth_row("LEI2", "IE", 50.0),
@@ -60,30 +100,141 @@ class EbaEnrichmentTests(unittest.TestCase):
         ])
 
     def tearDown(self) -> None:
+        self.documentation_patcher.stop()
         self.tmp.cleanup()
 
     def test_own_funds_aggregates_by_nsa_for_locked_period(self) -> None:
         table, control = own_funds_by_nsa(self.public, "202506")
         self.assertEqual(
             table,
-            [{"nsa": "DE", "bank_count": 1, "own_funds_amount_as_reported": 200.0},
-             {"nsa": "IE", "bank_count": 2, "own_funds_amount_as_reported": 150.0}],
+            [
+                {
+                    "nsa": "DE",
+                    "nsa_label": "DE",
+                    "named_bank_count": 1,
+                    "aggregate_row_count": 0,
+                    "own_funds_eur_million": 200.0,
+                },
+                {
+                    "nsa": "IE",
+                    "nsa_label": "IE",
+                    "named_bank_count": 2,
+                    "aggregate_row_count": 0,
+                    "own_funds_eur_million": 150.0,
+                },
+            ],
         )
-        self.assertEqual(control["bank_count"], 3)
-        self.assertEqual(control["variance_amount_as_reported"], 0.0)
+        self.assertEqual(control["named_bank_count"], 3)
+        self.assertEqual(control["aggregate_row_count"], 0)
+        self.assertEqual(control["variance_eur_million"], 0.0)
         self.assertEqual(control["status"], "PASS")
 
     def test_sovereign_uses_maturity_total_only(self) -> None:
-        table, control = sovereign_by_nsa(self.public, "202506")
+        table, control = sovereign_by_nsa(
+            self.public, "202506", load_country_metadata(self.public / "TR_Metadata.xlsx")
+        )
         self.assertEqual(
             table,
-            [{"nsa": "DE", "bank_count": 1,
-             "sovereign_direct_exposure_amount_as_reported": 400.0},
-             {"nsa": "IE", "bank_count": 1,
-             "sovereign_direct_exposure_amount_as_reported": 120.0}],
+            [
+                {
+                    "nsa": "DE",
+                    "nsa_label": "DE",
+                    "named_bank_count": 1,
+                    "aggregate_row_count": 0,
+                    "sovereign_direct_exposure_eur_million": 400.0,
+                    "country_codes_decoded": "10=Germany (DE)",
+                },
+                {
+                    "nsa": "IE",
+                    "nsa_label": "IE",
+                    "named_bank_count": 1,
+                    "aggregate_row_count": 0,
+                    "sovereign_direct_exposure_eur_million": 120.0,
+                    "country_codes_decoded": "10=Germany (DE); 9=Ireland (IE)",
+                },
+            ],
         )
         self.assertEqual(control["maturity_reconciliation_breaks"], [])
+        self.assertEqual(control["country_code_decoding"]["decoded_count"], 2)
+        self.assertEqual(control["country_code_decoding"]["undecoded_count"], 0)
+        self.assertEqual(control["named_bank_count"], 2)
         self.assertEqual(control["status"], "PASS")
+
+    def test_aggregate_row_is_counted_separately_from_named_banks(self) -> None:
+        rows = [oth_row(f"LEI{index}", "IE", 1.0) for index in range(119)]
+        rows.append(oth_row("XXXXXXXXXXXXXXXXXXXX", "OT", 50795.8383758873))
+        write(self.public / "tr_oth.csv", OTH_COLUMNS, rows)
+
+        table, control = own_funds_by_nsa(self.public, "202506")
+
+        self.assertEqual(control["named_bank_count"], 119)
+        self.assertEqual(control["aggregate_row_count"], 1)
+        self.assertEqual(control["aggregate_label"], "All Other banks")
+        self.assertEqual(control["country_count"], 1)
+        self.assertEqual(control["aggregate_nsa_count"], 1)
+        aggregate = next(row for row in table if row["nsa"] == "OT")
+        self.assertEqual(aggregate["nsa_label"], "OT (All Other banks)")
+        self.assertEqual(aggregate["named_bank_count"], 0)
+        self.assertEqual(aggregate["aggregate_row_count"], 1)
+        self.assertEqual(aggregate["own_funds_eur_million"], 50795.8384)
+
+    def test_eur_million_unit_and_output_field_names(self) -> None:
+        summary = run_eba_enrichment(
+            self.public,
+            Path(self.tmp.name) / "derived",
+            Path(self.tmp.name) / "public_manifest.json",
+            "202506",
+        )
+        self.assertEqual(summary["amount_unit"], "EUR million")
+        self.assertAlmostEqual(
+            summary["evidence"]["tr_oth_csv_amount_eur_million"], 10132.42478735
+        )
+        with (Path(self.tmp.name) / "derived" / "own_funds_by_nsa_202506.csv").open(
+            newline="", encoding="utf-8"
+        ) as handle:
+            own_headers = next(csv.reader(handle))
+        with (Path(self.tmp.name) / "derived" / "sovereign_by_nsa_202506.csv").open(
+            newline="", encoding="utf-8"
+        ) as handle:
+            sovereign_headers = next(csv.reader(handle))
+        self.assertIn("own_funds_eur_million", own_headers)
+        self.assertIn("sovereign_direct_exposure_eur_million", sovereign_headers)
+        self.assertTrue(
+            all(
+                key.endswith("_eur_million")
+                for control in summary["reconciliation"]
+                for key in control
+                if key.startswith(("source_total_", "report_total_", "variance_"))
+            )
+        )
+
+    def test_undecoded_country_code_blocks_publication(self) -> None:
+        write(self.public / "tr_sov.csv", SOV_COLUMNS, [
+            sov_row("LEI1", "IE", "999", "1", 30.0),
+            sov_row("LEI1", "IE", "999", "8", 30.0),
+        ])
+        summary = run_eba_enrichment(
+            self.public,
+            Path(self.tmp.name) / "derived",
+            Path(self.tmp.name) / "public_manifest.json",
+            "202506",
+        )
+        control = summary["reconciliation"][1]
+        self.assertEqual(control["country_code_decoding"]["undecoded_count"], 1)
+        self.assertEqual(control["country_code_decoding"]["undecoded"], ["999"])
+        self.assertEqual(control["status"], "FAIL")
+        self.assertEqual(summary["publication_status"], "BLOCKED")
+
+    def test_missing_country_metadata_blocks_with_fetch_instruction(self) -> None:
+        metadata_path = self.public / "TR_Metadata.xlsx"
+        metadata_path.unlink()
+        with self.assertRaisesRegex(FileNotFoundError, "fetch-eba"):
+            run_eba_enrichment(
+                self.public,
+                Path(self.tmp.name) / "derived",
+                Path(self.tmp.name) / "public_manifest.json",
+                "202506",
+            )
 
     def test_maturity_break_blocks_publication(self) -> None:
         write(self.public / "tr_sov.csv", SOV_COLUMNS, [
@@ -126,19 +277,49 @@ class EbaEnrichmentTests(unittest.TestCase):
         self.assertNotEqual(manifest_path.read_bytes(), first)
 
     def test_fetch_eba_verifies_hash_and_skips_existing(self) -> None:
-        import hashlib
-        import io
-        import json as json_module
+        from riskdatahub.eba import EBA_FILES
 
-        from riskdatahub.eba import fetch_eba_files
-
-        payloads = {name: f"fake-{name}".encode() for name in
-                    ("tr_cre.csv", "tr_sov.csv", "tr_oth.csv")}
+        self.assertEqual(
+            DOCUMENTATION_FILES,
+            {
+                "TR_Metadata.xlsx": {
+                    "byte_size": 2782361,
+                    "sha256": "8110aea2ed614bc86cb5e00058787e8fe2b5e1ce816a5ec1f9346647668eb5df",
+                },
+                "SDD.xlsx": {
+                    "byte_size": 58751,
+                    "sha256": "8b7fdf40bacb79d0bd51564c4cc157f68261a2290a209db18df9fa8eb6ee66cb",
+                },
+                "CSV_and_Tools_guide_Transparency_2025.pdf": {
+                    "byte_size": 1110181,
+                    "sha256": "bee4de9c8621b941d2ea48d921ae2f0c18c2e3806798cb26aa5218d8c498393d",
+                },
+            },
+        )
+        payloads = {
+            name: f"fixture-{name}".encode()
+            for name in (*EBA_FILES, *DOCUMENTATION_FILES)
+        }
+        documentation_files = {
+            name: {
+                "byte_size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }
+            for name, payload in payloads.items()
+            if name not in EBA_FILES
+        }
         manifest_path = Path(self.tmp.name) / "public_manifest.json"
-        manifest_path.write_text(json_module.dumps({"files": [
-            {"file_name": name, "sha256": hashlib.sha256(data).hexdigest()}
-            for name, data in payloads.items()
-        ]}), encoding="utf-8")
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    "files": [
+                        {"file_name": name, "sha256": hashlib.sha256(payloads[name]).hexdigest()}
+                        for name in EBA_FILES
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
         public = Path(self.tmp.name) / "fetch_public"
         calls = []
 
@@ -147,23 +328,73 @@ class EbaEnrichmentTests(unittest.TestCase):
             calls.append(name)
             return io.BytesIO(payloads[name])
 
-        results = fetch_eba_files(public, manifest_path, opener=opener)
-        self.assertEqual([r["status"] for r in results], ["downloaded_verified"] * 3)
-        self.assertEqual(sorted(calls), sorted(payloads))
-        for name, data in payloads.items():
-            self.assertEqual((public / name).read_bytes(), data)
-        results = fetch_eba_files(public, manifest_path, opener=opener)
-        self.assertEqual([r["status"] for r in results], ["skipped_verified"] * 3)
-        self.assertEqual(len(calls), 3)
+        with patch("riskdatahub.eba.DOCUMENTATION_FILES", documentation_files):
+            results = fetch_eba_files(public, manifest_path, opener=opener)
+            self.assertEqual([r["status"] for r in results], ["downloaded_verified"] * 6)
+            self.assertEqual(sorted(calls), sorted(payloads))
+            for name, data in payloads.items():
+                self.assertEqual((public / name).read_bytes(), data)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest_entries = {entry["file_name"]: entry for entry in manifest["files"]}
+            self.assertEqual(set(manifest_entries), set(payloads))
+            for name in documentation_files:
+                self.assertTrue(manifest_entries[name]["documentation"])
+                self.assertEqual(
+                    manifest_entries[name]["sha256"], documentation_files[name]["sha256"]
+                )
+            results = fetch_eba_files(public, manifest_path, opener=opener)
+            self.assertEqual([r["status"] for r in results], ["skipped_verified"] * 6)
+            self.assertEqual(len(calls), 6)
 
         def bad_opener(request):
             return io.BytesIO(b"corrupted")
 
         (public / "tr_cre.csv").unlink()
-        with self.assertRaises(ValueError):
-            fetch_eba_files(public, manifest_path, opener=bad_opener)
+        with patch("riskdatahub.eba.DOCUMENTATION_FILES", documentation_files):
+            with self.assertRaises(ValueError):
+                fetch_eba_files(public, manifest_path, opener=bad_opener)
         self.assertFalse((public / "tr_cre.csv").exists())
         self.assertFalse((public / "tr_cre.csv.part").exists())
+
+    def test_documentation_hash_mismatch_blocks_download(self) -> None:
+        payloads = {
+            "tr_cre.csv": b"fixture-tr_cre.csv",
+            "tr_sov.csv": b"fixture-tr_sov.csv",
+            "tr_oth.csv": b"fixture-tr_oth.csv",
+            "TR_Metadata.xlsx": b"not-the-metadata",
+            "SDD.xlsx": b"fixture-sdd",
+            "CSV_and_Tools_guide_Transparency_2025.pdf": b"fixture-guide",
+        }
+        documentation_files = {
+            name: {"byte_size": 1, "sha256": "0" * 64}
+            for name in DOCUMENTATION_FILES
+        }
+        manifest_path = Path(self.tmp.name) / "manifest.json"
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    "files": [
+                        {
+                            "file_name": name,
+                            "sha256": hashlib.sha256(payloads[name]).hexdigest(),
+                        }
+                        for name in ("tr_cre.csv", "tr_sov.csv", "tr_oth.csv")
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        def opener(request):
+            return io.BytesIO(payloads[request.full_url.rsplit("/", 1)[-1]])
+
+        with patch("riskdatahub.eba.DOCUMENTATION_FILES", documentation_files):
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch for EBA documentation"):
+                fetch_eba_files(
+                    Path(self.tmp.name) / "public",
+                    manifest_path,
+                    opener=opener,
+                )
 
 if __name__ == "__main__":
     unittest.main()
