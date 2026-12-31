@@ -132,6 +132,36 @@ def nsa(d, chosen):
         parts += [chart, table(df.drop(columns="group"))]
     return parts
 
+ISO2_NAME = {'AT':'Austria','BE':'Belgium','BG':'Bulgaria','HR':'Croatia','CY':'Cyprus','CZ':'Czechia','DK':'Denmark','EE':'Estonia','FI':'Finland','FR':'France','DE':'Germany','GR':'Greece','HU':'Hungary','IE':'Ireland','IT':'Italy','LV':'Latvia','LT':'Lithuania','LU':'Luxembourg','MT':'Malta','NL':'Netherlands','PL':'Poland','PT':'Portugal','RO':'Romania','SK':'Slovakia','SI':'Slovenia','ES':'Spain','SE':'Sweden','NO':'Norway','IS':'Iceland','LI':'Liechtenstein'}
+
+def credit_kpis(d):
+    cre = {c['control_id']: c for c in d['eba_202506_summary']['reconciliation']}['REC-EBA-CRE-001']
+    m = cre['measures']
+    fmt = lambda k: f"EUR {m[k]['report_total_eur_million']:,.1f} million"
+    return cards([('Credit original exposure, 2520501', fmt('original_exposure_eur_million')),
+                  ('Credit exposure value, 2520521', fmt('exposure_value_eur_million')),
+                  ('Credit risk amount, 2520531', fmt('risk_exposure_amount_eur_million')),
+                  ('of which STA / IRB', f"{m['risk_exposure_amount_sta_eur_million']['report_total_eur_million']:,.1f} / {m['risk_exposure_amount_irb_eur_million']['report_total_eur_million']:,.1f}")])
+
+def credit_stacked(d, chosen=None):
+    df = subset(d['credit_by_nsa_202506'].copy(), 'nsa', chosen)
+    df = df.sort_values('risk_exposure_amount_eur_million', ascending=True)
+    long = df.melt(id_vars='nsa', value_vars=['risk_exposure_amount_sta_eur_million', 'risk_exposure_amount_irb_eur_million'], var_name='approach', value_name='eur_million')
+    long['approach'] = long['approach'].map({'risk_exposure_amount_sta_eur_million': 'STA', 'risk_exposure_amount_irb_eur_million': 'IRB'})
+    fig = px.bar(long, x='eur_million', y='nsa', color='approach', orientation='h', barmode='stack', title='Credit risk exposure amount by NSA, STA vs IRB (item 2520531)', labels={'eur_million': 'EUR million', 'nsa': 'NSA'}, color_discrete_sequence=[BLUE, ORANGE])
+    fig.update_layout(height=650)
+    fig.update_xaxes(tickformat=',.0f')
+    fig.update_traces(hovertemplate='%{y}<br>%{fullData.name}: EUR %{x:,.2f} million<extra></extra>')
+    return graph(fig, 'credit_by_nsa_202506.csv')
+
+def nsa_map(d):
+    df = d['credit_by_nsa_202506'].copy()
+    df = df[df.nsa != 'OT']
+    df['country'] = df.nsa.map(ISO2_NAME)
+    df = df.dropna(subset=['country'])
+    fig = px.choropleth(df, locations='country', locationmode='country names', color='risk_exposure_amount_eur_million', hover_name='country', hover_data={'nsa': True, 'risk_exposure_amount_eur_million': ':,.1f', 'country': False}, scope='europe', title='Credit risk exposure amount by NSA country (OT aggregate excluded)', labels={'risk_exposure_amount_eur_million': 'EUR million'}, color_continuous_scale='Blues')
+    fig.update_layout(height=550, geo=dict(showframe=False, showcoastlines=True))
+    return graph(fig, 'credit_by_nsa_202506.csv; OT aggregate has no country and is not mapped')
 def scope_points(d):
     e = d["eba_202506_summary"]
     checks = {c["control_id"]: c for c in e["reconciliation"]}
@@ -219,6 +249,8 @@ def page(name, d):
             html.Div([html.H4("Scope and method"), html.Ul([html.Li(x) for x in scope_points(d)])], className="card"),
             cards([("Country codes", f"{len(decoded)} decoded, {len(undecoded)} undecoded")] +
                   [(c["control_id"], [f"EUR {float(c['report_total_eur_million']):,.4f} million ", pill(c["status"])]) for c in checks]),
+            credit_kpis(d),
+            row(credit_stacked(d), nsa_map(d)),
             table(pd.DataFrame(checks).astype(str)),
             html.Div([html.H4("Unit evidence (Eurobank)")] + [html.P([html.B(f"{k}: "), str(v)]) for k, v in e["evidence"].items()], className="card"),
             reset("eba-reset"), pick("nsa", d["own_funds_by_nsa_202506"].nsa, "Filter NSA"), dcc.Loading(html.Div(nsa(d, None), id="nsa-view"))]
