@@ -43,7 +43,7 @@ uses `openpyxl`, installed by the Quickstart requirements. PostgreSQL/dbt/Airflo
 Superset are documented as target integrations and modeled in
 `docs/architecture/target_architecture.md`; they are not represented as deployed or tested here.
 
-Dashboard: generate outputs first, see [dashboards/README.md](dashboards/README.md), then run `python dashboards/app.py`. Tests: 33 core; 40 with dashboard dependencies installed (otherwise the 7 dashboard tests are skipped).
+Dashboard: generate outputs first, see [dashboards/README.md](dashboards/README.md), then run `python dashboards/app.py`. Tests: 33 core; 41 with dashboard dependencies installed (otherwise the 8 dashboard tests are skipped).
 
 ## Quickstart
 
@@ -66,7 +66,7 @@ python -m unittest discover -s tests -v
 ```
 
 Expected: the clean `--no-defects` run is the READY demonstration, with
-`variance_eur` 0.0, and 33 core tests pass (40 with dashboard dependencies installed). Add `--ledger-break` to the run
+`variance_eur` 0.0, and 33 core tests pass (41 with dashboard dependencies installed). Add `--ledger-break` to the run
 command to simulate the FINANCE_GL control disagreeing with its loaded
 data by EUR 100,000; publication is BLOCKED (variance -100000.0).
 The default defect-injected run is also expected to be BLOCKED on quality

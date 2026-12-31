@@ -55,6 +55,13 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(len(app.counterparties(self.d, [top, top])), int((cp.exposure_eur == top).sum()))
         self.assertEqual(app.counterparties(self.d, [-2, -1]), [])
 
+    def test_scope_panel(self):
+        text = " ".join(app.scope_points(self.d))
+        for expected in ("202506", "EUR million", "119 named banks plus one", "All Other banks", "25 countries plus OT",
+                         "2520101", "2057348.18", "2520810", "4014760.6529", "maturity 8", "not national"):
+            self.assertIn(expected, text)
+        self.assertIn("Scope and method", str(app.page("EBA real data", self.d)))
+
     def test_missing_file_message(self):
         with self.assertRaisesRegex(FileNotFoundError, "riskdatahub.cli run"):
             app.load(ROOT, Path(self.tmp.name) / "none")

@@ -131,6 +131,23 @@ def nsa(d, chosen):
         parts += [chart, table(df.drop(columns="group"))]
     return parts
 
+def scope_points(d):
+    e = d["eba_202506_summary"]
+    checks = {c["control_id"]: c for c in e["reconciliation"]}
+    own, sov = checks["REC-EBA-OWN-001"], checks["REC-EBA-SOV-001"]
+    total = lambda c: f"{c['report_total_eur_million']} {e['amount_unit']}"
+    return [f"Reference date {e['period']}. Unit: {e['amount_unit']}, source-backed.",
+        f"Population: {own['named_bank_count']} named banks plus {'one' if own['aggregate_row_count'] == 1 else own['aggregate_row_count']} \"{own['aggregate_label']}\" aggregate, "
+        f"{own['country_count']} countries plus OT. The aggregate is included in totals and cannot be split into banks.",
+        f"Own funds: item {own['item']}, total {total(own)}.",
+        f"Sovereign direct exposure: item {sov['item']}, total {total(sov)}. The maturity {sov['maturity_total_code']} filter applies only to sovereign exposure.",
+        f"A passing control shows only that each report total equals the sum of its selected source rows, checked separately for items {own['item']} "
+        f"and {sov['item']} (maturity {sov['maturity_total_code']}). It does not show that the source data is complete or correctly reported.",
+        "Totals are grouped by supervisory authority. They are not national banking-system totals.",
+        "Own funds and sovereign direct exposure measure different things, so dividing one by the other would not give a capital, coverage or leverage measure. "
+        "No non-performing loan item has been selected or verified, so no figure is shown. Adding one needs a confirmed item code, population and denominator "
+        "from the EBA data dictionary."]
+
 def page(name, d):
     s, r = d["run_summary"], d["reconciliation"]
     status, q = d["source_to_report_certificate"]["publication_status"], d["quality_issues"]
@@ -194,6 +211,7 @@ def page(name, d):
         undecoded = {p for p in parts if "=" not in p}
         checks = e["reconciliation"]
         body = [html.Div(html.B("EBA discontinued the transparency exercise from June 2025; period 202506 is the final reference date, a fixed snapshot."), className="card"),
+            html.Div([html.H4("Scope and method"), html.Ul([html.Li(x) for x in scope_points(d)])], className="card"),
             cards([("Country codes", f"{len(decoded)} decoded, {len(undecoded)} undecoded")] +
                   [(c["control_id"], [f"EUR {float(c['report_total_eur_million']):,.4f} million ", pill(c["status"])]) for c in checks]),
             table(pd.DataFrame(checks).astype(str)),
