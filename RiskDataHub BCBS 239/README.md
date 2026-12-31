@@ -182,8 +182,10 @@ no performance or control effectiveness claim is made about a real institution.
 ## BCBS 239 coverage
 
 The matrix at [`governance/bcbs239_control_matrix.csv`](governance/bcbs239_control_matrix.csv)
-maps demo controls to the 14 principles in the BCBS paper (four overarching principles and ten
-risk-reporting principles). Broader themes (for example issue management,
+maps demo controls to the 14 principles in the BCBS paper (1-2 governance and
+infrastructure, 3-6 risk data aggregation, 7-11 risk reporting, 12-14 supervisory review,
+tools and cooperation). [`docs/bcbs239_mapping.md`](docs/bcbs239_mapping.md) traces each
+principle to its evidence, status and gap. Broader themes (for example issue management,
 classification accuracy and remediation) are represented as control attributes, not incorrectly
 claimed as additional formal BCBS 239 principles. The mapping is a learning aid, not a legal
 interpretation. See [BIS BCBS 239](https://www.bis.org/publ/bcbs239.htm).
