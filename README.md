@@ -66,7 +66,7 @@ python -m unittest discover -s tests -v
 ```
 
 Expected: the clean `--no-defects` run is the READY demonstration, with
-`variance_eur` 0.0, and 33 tests pass. Add `--ledger-break` to the run
+`variance_eur` 0.0, and 33 core tests pass (40 with dashboard dependencies installed). Add `--ledger-break` to the run
 command to simulate the FINANCE_GL control disagreeing with its loaded
 data by EUR 100,000; publication is BLOCKED (variance -100000.0).
 The default defect-injected run is also expected to be BLOCKED on quality
