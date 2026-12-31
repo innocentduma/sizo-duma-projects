@@ -40,16 +40,23 @@
 7. Treat published data revisions as new snapshots; do not overwrite source history silently.
 
 The optional EBA import records a file and manifest only. A reviewed mapping now exists for
-two items at reference period 202506, implemented by the eba CLI subcommand:
+three derived tables at reference period 202506, implemented by the eba CLI subcommand:
 
 | Derived table | Source file | Item | Definition |
 |---|---|---|---|
 | data/derived/own_funds_by_nsa_202506.csv | tr_oth.csv | 2520101 OWN FUNDS | One row per bank, all dimension codes 0, summed by NSA |
 | data/derived/sovereign_by_nsa_202506.csv | tr_sov.csv | 2520810 Direct exposures, gross carrying amount | Maturity=8 total bucket only, summed across country codes per bank, then by NSA |
+| data/derived/credit_by_nsa_202506.csv | tr_cre.csv | 2520501 Original Exposure; 2520521 Exposure value; 2520531 Risk exposure amount | Portfolio=1 (STA) for 2520501/2520521; Portfolio=1 (STA) and 2 (IRB) for 2520531; all other dimension codes 0, one row per bank per item/portfolio, summed by NSA |
 
 Controls: own funds reconciles bank-level to NSA-level totals (REC-EBA-OWN-001); sovereign
 maturity totals reconcile to the sum of maturity buckets 1 to 7 for every bank-country cell
-(REC-EBA-SOV-001). A break sets publication_status to BLOCKED and exits non-zero.
+(REC-EBA-SOV-001); credit reconciles bank-level to NSA-level totals for each
+measure, including the STA/IRB split (REC-EBA-CRE-001). A break sets
+publication_status to BLOCKED and exits non-zero.
+Credit totals at 202506 are original exposure 13231600.2369, exposure value
+11567577.8529, and risk exposure amount 7875493.6455 EUR million
+(STA 3891192.4462, IRB 3984301.1993); variance -0.0001 from NSA rounding,
+within 0.01 tolerance.
 data/public_manifest.json records byte size, SHA-256, row count, columns, periods and bank
 counts for tr_cre.csv, tr_sov.csv and tr_oth.csv; documentation downloads are also recorded
 with byte size and SHA-256. Raw files stay outside Git.
@@ -72,8 +79,8 @@ The EUR-million unit is supported by the EBA individual-results PDF for Eurobank
 [individual results PDF](https://eba.europa.eu/assets/TE2025/Banks_individuals_results/883401/GR_JEUVK5RWVJEN8W0C9M24_TR_2025.pdf).
 The Capital template header reads “(mln EUR, %)” and OWN FUNDS for 202506 is displayed as
 10,132. In `tr_oth.csv`, the same LEI, period and item 2520101 has Amount 10132.42478735.
-This confirms CSV amounts are unrounded EUR millions. Sovereign template amounts are also
-in mln EUR.
+This confirms CSV amounts are unrounded EUR millions. Sovereign and credit
+template amounts are also in mln EUR.
 
 The “Other banks” sheet in `TR_Metadata.xlsx`, titled “List of banks included in the aggregate
 All Other banks”, defines the `XXXXXXXXXXXXXXXXXXXX` / `OT` row as banks not in the named 119;
@@ -81,9 +88,9 @@ it is included in the totals as a separate aggregate. Therefore results report 1
 and one aggregate row, not 120 named banks. NSA is already an ISO country code. The 25 country
 count excludes `OT`, which is labelled “OT (All Other banks)” in derived tables. Numeric
 sovereign Country values are decoded through the metadata Country sheet, not inferred from
-general knowledge. Credit
-exposure-class aggregates and NPE ratios are out of scope until their class hierarchy is
-documented. Public EBA aggregates are intentionally not blended with the fictional exposure rows.
+general knowledge. Credit totals above use only the all-dimension-0 rows;
+credit exposure-class aggregates and NPE ratios remain out of scope until
+their class hierarchy is documented. Public EBA aggregates are intentionally not blended with the fictional exposure rows.
 
 ## BCBS and regulatory references
 
