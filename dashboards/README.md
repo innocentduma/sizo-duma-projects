@@ -34,5 +34,9 @@ Run from the repository root (or the portfolio project folder), after the Quicks
 
 Dependencies: dash (app and tables), plotly (charts), pandas (data loading).
 
+## Pages
+1 Overview (gate, KPIs, composition), 2 Risk exposure (concentration, filters), 3 Data quality, 4 Reconciliation, 5 Collateral, 6 Governance (BCBS 239 board), 7 EBA real data.
+Tests: 33 core; 40 in total with dashboard dependencies installed.
+
 ## Screenshots
-None yet.
+Not committed.

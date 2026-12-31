@@ -39,6 +39,22 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual({r["rule_id"] for r in app.issues(self.bad, None, {"points": [{"x": rule}]})}, {rule})
         self.assertEqual(list(app.subset(self.d["sector_exposure"], "sector", ["Public Sector"]).sector), ["Public Sector"])
         app.nsa(self.d, ["AT"])
+    def test_concentration_and_locked_counts(self):
+        c = app.concentration(self.d)
+        self.assertTrue(0 < c[1] <= c[5] <= c[10] <= 1)
+        for key in ("sector", "country"):
+            self.assertAlmostEqual(self.d[key + "_exposure"].exposure_eur.sum(), self.d["run_summary"]["gross_exposure_eur"], 1)
+        checks = self.d["eba_202506_summary"]["reconciliation"]
+        self.assertEqual({x["status"] for x in checks}, {"PASS"})
+        self.assertEqual({float(x["variance_eur_million"]) for x in checks}, {0.0})
+        self.assertIn(119, [int(x["named_bank_count"]) for x in checks])
+
+    def test_counterparty_filters(self):
+        cp = self.d["counterparty_exposure"]; first = cp.counterparty_id.iloc[0]; top = float(cp.exposure_eur.max())
+        self.assertEqual([r["counterparty_id"] for r in app.counterparties(self.d, click={"points": [{"y": first}]})], [first])
+        self.assertEqual(len(app.counterparties(self.d, [top, top])), int((cp.exposure_eur == top).sum()))
+        self.assertEqual(app.counterparties(self.d, [-2, -1]), [])
+
     def test_missing_file_message(self):
         with self.assertRaisesRegex(FileNotFoundError, "riskdatahub.cli run"):
             app.load(ROOT, Path(self.tmp.name) / "none")
