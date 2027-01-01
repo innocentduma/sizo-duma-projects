@@ -215,6 +215,7 @@ the current licence, terms, API conditions, publication date and data dictionary
   target design and implementation trade-offs.
 - [`docs/lineage/field_mappings.csv`](docs/lineage/field_mappings.csv): 20+ source-to-report
   mappings.
+- [`docs/ey_role_mapping.md`](docs/ey_role_mapping.md): EY Data Consultant requirement-to-evidence mapping with honest gaps and talk track.
 - [`docs/interview_demo.md`](docs/interview_demo.md): concise demo and discussion flow.
 - [`docs/presentations/RiskDataHub_EBA_202506.xlsx`](docs/presentations/RiskDataHub_EBA_202506.xlsx): formula-driven EBA workbook, SUM totals, variance controls PASS/FAIL, STA share, stacked STA/IRB chart.
 - [`docs/presentations/RiskDataHub_BCBS239.pptx`](docs/presentations/RiskDataHub_BCBS239.pptx): 6-slide executive deck, lineage, EBA results, controls, limitations.
