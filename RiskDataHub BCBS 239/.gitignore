@@ -15,3 +15,12 @@ outputs/*
 !outputs/.gitkeep
 .coverage
 htmlcov/
+
+# dbt local
+dbt/profiles.yml
+dbt/.user.yml
+dbt/logs/
+dbt/target/
+dbt/dbt_packages/
+
+!dbt/seeds/*.csv

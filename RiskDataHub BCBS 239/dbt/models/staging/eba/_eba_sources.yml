@@ -1,0 +1,11 @@
+version: 2
+sources:
+  - name: eba_raw
+    schema: raw
+    tables:
+      - name: eba_credit_source
+        description: "EBA TE2025 tr_cre.csv loaded raw. EUR million."
+      - name: eba_sovereign_source
+        description: "EBA TE2025 tr_sov.csv loaded raw. EUR million."
+      - name: eba_other_source
+        description: "EBA TE2025 tr_oth.csv loaded raw. EUR million."

@@ -1,0 +1,21 @@
+version: 2
+models:
+  - name: mart_eba_credit_by_nsa
+    description: "EBA 202506 credit by NSA, EUR million. Real data, never blended with synthetic."
+    columns:
+      - name: nsa
+        tests: [unique, not_null]
+      - name: original_exposure_eur_million
+        tests: [not_null]
+  - name: mart_eba_own_funds_by_nsa
+    description: "EBA 202506 own funds by NSA, EUR million."
+    columns:
+      - name: nsa
+        tests: [unique, not_null]
+  - name: mart_eba_sovereign_by_nsa
+    description: "EBA 202506 sovereign direct exposure by NSA, EUR million."
+    columns:
+      - name: nsa
+        tests: [unique, not_null]
+      - name: country_codes_decoded
+        tests: [not_null]
