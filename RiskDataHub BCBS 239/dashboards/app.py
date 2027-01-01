@@ -1,4 +1,4 @@
-﻿"""Read-only Dash view of pipeline outputs. Synthetic and EBA data are never combined."""
+"""Read-only Dash view of pipeline outputs. Synthetic and EBA data are never combined."""
 import argparse, json
 from pathlib import Path
 import pandas as pd, plotly.express as px, plotly.graph_objects as go, plotly.io as pio
@@ -298,7 +298,7 @@ def page(name, d):
                   [(c["control_id"], [f"EUR {float(c['report_total_eur_million']):,.4f} million ", pill(c["status"])]) for c in checks]),
             credit_kpis(d),
             reset("eba-reset"), pick("nsa", d["own_funds_by_nsa_202506"].nsa, "Filter NSA: updates charts, map outline and tables"),
-            dcc.Loading(html.Div(credit_view(d), id="credit-view")), dcc.Loading(html.Div(nsa(d, None), id="nsa-view")),
+            html.Div(credit_view(d), id="credit-view"), html.Div(nsa(d, None), id="nsa-view"),
             html.H3("Controls"), table(pd.DataFrame([{k: v for k, v in c.items() if not isinstance(v, (dict, list))} for c in checks]).fillna("").astype(str)),
             html.Div([html.H4("Unit evidence (Eurobank)")] + [html.P([html.B(f"{k}: "), str(v)]) for k, v in e["evidence"].items()], className="card"),]
     label = "REAL PUBLIC DATA (EBA 202506, EUR million)" if real else "SYNTHETIC DEMONSTRATION DATA"
