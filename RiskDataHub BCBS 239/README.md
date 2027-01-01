@@ -217,6 +217,7 @@ the current licence, terms, API conditions, publication date and data dictionary
   mappings.
 - [`docs/interview_demo.md`](docs/interview_demo.md): concise demo and discussion flow.
 - [`docs/presentations/RiskDataHub_EBA_202506.xlsx`](docs/presentations/RiskDataHub_EBA_202506.xlsx): formula-driven EBA workbook, SUM totals, variance controls PASS/FAIL, STA share, stacked STA/IRB chart.
+- [`docs/presentations/RiskDataHub_BCBS239.pptx`](docs/presentations/RiskDataHub_BCBS239.pptx): 6-slide executive deck, lineage, EBA results, controls, limitations.
 - [`docs/presentations/executive_summary.md`](docs/presentations/executive_summary.md): executive
   narrative draft.
 - [`dbt/`](dbt/): executable dbt Core 1.11 project on PostgreSQL. 8 models, 1 seed, 18 data tests; singular tests enforce locked EBA 202506 totals (REC-EBA-OWN-001, REC-EBA-SOV-001, REC-EBA-CRE-001). dbt marts match SQL marts with zero row difference. Run: copy dbt/profiles.yml.example to dbt/profiles.yml, set DBT_PG_PASSWORD, then dbt build --project-dir dbt --profiles-dir dbt. Synthetic and EBA models are separate. Lineage: ![dbt lineage](docs/assets/dbt_lineage.png)
