@@ -13,7 +13,7 @@ Requisition 1726157. Project: RiskDataHub BCBS 239.
 | Metadata, lineage, governance | dbt docs lineage graph docs/assets/dbt_lineage.png; field_mappings.csv 20+ mappings; BCBS 239 14-principle mapping; SHA-256 source manifest | Collibra, Alation, Informatica catalogues not used; dbt docs is functional analogue, not a claim |
 | Data quality | 1,700 synthetic quality issues by rule/severity; dbt 18 data tests, PASS=27; singular locked-total tests | Enterprise DQ tooling not used |
 | Risk and finance domain | BCBS 239 aggregation, EBA Transparency 202506 final snapshot, own funds / sovereign / credit STA-IRB, OT aggregate handling, population-break period trend | Not regulatory reporting production; no capital model |
-| Cloud AWS/Azure | Local PostgreSQL + dbt Core; architecture transfers to managed warehouse pattern | No AWS/Azure deployment evidence yet |
+| Cloud Azure | docs/azure_deployment_pattern.md: ADLS Gen2, Data Factory, PostgreSQL Flexible Server, Key Vault, managed identity, Purview, Container Apps; Synapse/Fabric option assessed | Design pattern only, not deployed; no AWS evidence |
 | Stakeholder communication | Executive deck, workbook, dashboard with scope/method and unit evidence panels, limitations stated in product | Client-facing delivery not evidenced by portfolio alone |
 
 ## Talk track (2 minutes)
