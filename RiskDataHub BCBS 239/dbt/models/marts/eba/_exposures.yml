@@ -1,0 +1,14 @@
+version: 2
+exposures:
+  - name: riskdatahub_dashboard
+    type: dashboard
+    maturity: medium
+    url: http://127.0.0.1:8050
+    description: "Plotly Dash MI dashboard. EBA real data and synthetic views kept separate."
+    depends_on:
+      - ref('mart_eba_credit_by_nsa')
+      - ref('mart_eba_own_funds_by_nsa')
+      - ref('mart_eba_sovereign_by_nsa')
+      - ref('mart_counterparty_exposure')
+    owner:
+      name: Sizo Duma

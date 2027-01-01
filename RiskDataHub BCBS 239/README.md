@@ -218,7 +218,7 @@ the current licence, terms, API conditions, publication date and data dictionary
 - [`docs/interview_demo.md`](docs/interview_demo.md): concise demo and discussion flow.
 - [`docs/presentations/executive_summary.md`](docs/presentations/executive_summary.md): executive
   narrative draft.
-- [`dbt/`](dbt/): executable dbt Core 1.11 project on PostgreSQL. 8 models, 1 seed, 18 data tests; singular tests enforce locked EBA 202506 totals (REC-EBA-OWN-001, REC-EBA-SOV-001, REC-EBA-CRE-001). dbt marts match SQL marts with zero row difference. Run: copy dbt/profiles.yml.example to dbt/profiles.yml, set DBT_PG_PASSWORD, then dbt build --project-dir dbt --profiles-dir dbt. Synthetic and EBA models are separate.
+- [`dbt/`](dbt/): executable dbt Core 1.11 project on PostgreSQL. 8 models, 1 seed, 18 data tests; singular tests enforce locked EBA 202506 totals (REC-EBA-OWN-001, REC-EBA-SOV-001, REC-EBA-CRE-001). dbt marts match SQL marts with zero row difference. Run: copy dbt/profiles.yml.example to dbt/profiles.yml, set DBT_PG_PASSWORD, then dbt build --project-dir dbt --profiles-dir dbt. Synthetic and EBA models are separate. Lineage: ![dbt lineage](docs/assets/dbt_lineage.png)
 - [`sql/`](sql/): executable PostgreSQL 15 layer. Raw EBA source tables load `tr_cre.csv`
   (648,951 rows), `tr_sov.csv` (448,334) and `tr_oth.csv` (91,277); mart tables build from raw
   in SQL and reconcile to locked 202506 totals (own funds, sovereign, credit) with variances
